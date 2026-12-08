@@ -19,6 +19,9 @@ endif()
 if (MLN_WITH_WEBGPU)
   math(EXPR backend_count "${backend_count} + 1")
 endif()
+if (MLN_WITH_D3D11)
+  math(EXPR backend_count "${backend_count} + 1")
+endif()
 
 if (backend_count EQUAL 0)
   message(FATAL_ERROR

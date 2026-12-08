@@ -363,6 +363,15 @@
       }
     },
     {
+      "name": "windows-d3d11",
+      "binaryDir": "${sourceDir}/build-windows-d3d11",
+      "inherits": "windows",
+      "cacheVariables": {
+        "MLN_WITH_D3D11": "ON",
+        "MLN_WITH_GLFW": "OFF"
+      }
+    },
+    {
       "name": "windows-arm64",
       "hidden": true,
       "architecture": {

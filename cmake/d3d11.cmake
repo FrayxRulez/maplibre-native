@@ -1,0 +1,60 @@
+if(NOT MLN_WITH_D3D11)
+    return()
+endif()
+
+message(STATUS "Configuring Direct3D 11 renderer backend")
+target_compile_definitions(
+        mbgl-core
+        PUBLIC
+        MLN_RENDER_BACKEND_D3D11=1
+        "MLN_USE_UNORDERED_DENSE=$<BOOL:${MLN_USE_UNORDERED_DENSE}>"
+)
+list(APPEND
+        INCLUDE_FILES
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/buffer_resource.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/command_encoder.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/context.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/d3d11.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/drawable.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/drawable_builder.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/dynamic_texture.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/layer_group.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/offscreen_texture.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/render_pass.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/renderable_resource.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/renderer_backend.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/texture2d.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/uniform_buffer.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/upload_pass.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/d3d11/vertex_attribute.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/background.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/clipping_mask.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/common.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/line.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/precompiled_shaders.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/shader_group.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/shader_program.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/symbol.hpp
+)
+list(APPEND
+        SRC_FILES
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/buffer_resource.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/command_encoder.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/context.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/drawable.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/drawable_builder.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/drawable_impl.hpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/dynamic_texture.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/layer_group.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/offscreen_texture.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/render_pass.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/renderer_backend.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/texture2d.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/uniform_buffer.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/upload_pass.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/d3d11/vertex_attribute.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/shaders/d3d11/common.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/shaders/d3d11/precompiled_shaders.cpp
+        ${PROJECT_SOURCE_DIR}/src/mln/shaders/d3d11/shader_program.cpp
+)

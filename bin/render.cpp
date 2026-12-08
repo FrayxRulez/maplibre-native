@@ -1,5 +1,6 @@
 #include <mln/map/map.hpp>
 #include <mln/map/map_options.hpp>
+#include <mln/storage/network_status.hpp>
 #include <mln/util/image.hpp>
 #include <mln/util/run_loop.hpp>
 
@@ -28,6 +29,7 @@ int main(int argc, char* argv[]) {
         argumentParser, "file", "Directory to which asset:// URLs will resolve", {'a', "assets"});
 
     args::Flag debugFlag(argumentParser, "debug", "Debug mode", {"debug"});
+    args::Flag offlineFlag(argumentParser, "offline", "Load from the cache only", {"offline"});
 
     args::ValueFlag<double> pixelRatioValue(argumentParser, "number", "Image scale factor", {'r', "ratio"});
 
@@ -97,6 +99,10 @@ int main(int argc, char* argv[]) {
     std::string style = styleValue ? args::get(styleValue) : mapTilerConfiguration.defaultStyles().at(0).getUrl();
 
     util::RunLoop loop;
+
+    if (offlineFlag) {
+        NetworkStatus::Set(NetworkStatus::Status::Offline);
+    }
 
     MapMode mapMode = MapMode::Static;
     if (mapModeValue) {

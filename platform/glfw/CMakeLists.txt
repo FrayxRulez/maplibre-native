@@ -52,6 +52,19 @@ if(MLN_WITH_VULKAN)
     )
 endif()
 
+if(MLN_WITH_D3D11)
+    target_sources(
+        mbgl-glfw
+        PRIVATE ${PROJECT_SOURCE_DIR}/platform/glfw/glfw_d3d11_backend.cpp
+    )
+    target_link_libraries(
+        mbgl-glfw
+        PRIVATE
+            d3d11
+            dxgi
+    )
+endif()
+
 if(MLN_WITH_METAL)
     target_sources(
         mbgl-glfw

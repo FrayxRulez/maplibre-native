@@ -36,7 +36,7 @@ add_test(
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-expression-test
         PRIVATE

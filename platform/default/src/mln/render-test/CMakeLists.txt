@@ -12,7 +12,7 @@ target_link_libraries(
         mbgl-render-test
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-render-test-runner
         PRIVATE

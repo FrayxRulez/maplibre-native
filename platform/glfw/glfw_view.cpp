@@ -54,6 +54,7 @@
 #define GL_GLEXT_PROTOTYPES
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -1243,20 +1244,24 @@ void GLFWView::invalidate() {
 }
 
 void GLFWView::report(float duration) {
-    frames++;
-    frameTime += duration;
+    frameTimes.push_back(duration);
 
     const double currentTime = glfwGetTime();
     if (currentTime - lastReported >= 1) {
-        frameTime /= frames;
+        // An average hides the long frames that make panning stutter, so the tail is reported too.
+        std::sort(frameTimes.begin(), frameTimes.end());
+        float total = 0;
+        for (const float time : frameTimes) total += time;
+        const auto slow = frameTimes.end() - std::upper_bound(frameTimes.begin(), frameTimes.end(), 1000.0f / 60);
+        const auto p95 = frameTimes[std::min(frameTimes.size() - 1, frameTimes.size() * 95 / 100)];
 
         std::ostringstream oss;
         oss.precision(2);
-        oss << "Frame time: " << std::fixed << frameTime << "ms (" << 1000 / frameTime << "fps)";
+        oss << std::fixed << "Frames: " << frameTimes.size() << ", avg " << total / frameTimes.size() << "ms, p95 "
+            << p95 << "ms, max " << frameTimes.back() << "ms, over 16.7ms: " << slow;
         mln::Log::Info(mln::Event::Render, oss.str());
 
-        frames = 0;
-        frameTime = 0;
+        frameTimes.clear();
         lastReported = currentTime;
     }
 }

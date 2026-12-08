@@ -21,6 +21,12 @@
 #include <mln/shaders/webgpu/clipping_mask.hpp>
 #endif
 
+#if MLN_RENDER_BACKEND_D3D11
+#include <mln/d3d11/context.hpp>
+#include <mln/d3d11/render_pass.hpp>
+#include <mln/shaders/d3d11/clipping_mask.hpp>
+#endif // MLN_RENDER_BACKEND_D3D11
+
 #if MLN_RENDER_BACKEND_METAL
 #include <mln/mtl/context.hpp>
 #include <mln/shaders/mtl/clipping_mask.hpp>
@@ -155,7 +161,10 @@ void PaintParameters::clearStencil() {
     nextStencilID = 1;
     tileClippingMaskIDs.clear();
 
-#if MLN_RENDER_BACKEND_METAL
+#if MLN_RENDER_BACKEND_D3D11
+    static_cast<d3d11::RenderPass&>(*renderPass).clearStencil(0);
+    context.renderingStats().stencilClears++;
+#elif MLN_RENDER_BACKEND_METAL
     auto& mtlContext = static_cast<mtl::Context&>(context);
 
     // Metal doesn't have an equivalent of `glClear`, so we clear the buffer by drawing zero to (0:0,0)
@@ -232,6 +241,44 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         webgpuContext.renderTileClippingMasks(*renderPass, staticData, tileUBOs);
         webgpuContext.renderingStats().stencilUpdates++;
     }
+#elif MLN_RENDER_BACKEND_D3D11
+    // Assign a stencil ID and build a UBO for each tile in the set
+    std::vector<shaders::ClipUBO> tileUBOs;
+    for (const auto& tileRef : *renderTiles) {
+        const auto& tileID = tileRef.get().id;
+
+        const int32_t stencilID = nextStencilID;
+        const auto result = tileClippingMaskIDs.insert(std::make_pair(tileID, stencilID));
+        if (result.second) {
+            // inserted
+            nextStencilID++;
+        } else {
+            // already present
+            continue;
+        }
+
+        if (tileUBOs.empty()) {
+            tileUBOs.reserve(count);
+        }
+
+        tileUBOs.emplace_back(shaders::ClipUBO{.matrix = util::cast<float>(matrixForTile(tileID)),
+                                               .stencil_ref = static_cast<uint32_t>(stencilID),
+                                               .pad1 = 0,
+                                               .pad2 = 0,
+                                               .pad3 = 0});
+    }
+
+    if (!tileUBOs.empty()) {
+#if !defined(NDEBUG)
+        const auto debugGroup = renderPass->createDebugGroup("tile-clip-masks");
+#endif
+
+        auto& d3dContext = static_cast<d3d11::Context&>(context);
+        d3dContext.renderTileClippingMasks(*renderPass, staticData, tileUBOs);
+
+        d3dContext.renderingStats().stencilUpdates++;
+    }
+
 #elif MLN_RENDER_BACKEND_METAL
     // Assign a stencil ID and build a UBO for each tile in the set
     std::vector<shaders::ClipUBO> tileUBOs;

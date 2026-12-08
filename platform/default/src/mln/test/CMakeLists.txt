@@ -39,7 +39,7 @@ target_link_libraries(
         $<LINK_LIBRARY:WHOLE_ARCHIVE,mbgl-test>
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-test-runner
         PRIVATE

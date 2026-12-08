@@ -1,5 +1,5 @@
 #include "map_view.hpp"
-#include "pack_source.hpp"
+#include <release_source.hpp>
 
 #include <mln/d3d11/context.hpp>
 #include <mln/d3d11/renderable_resource.hpp>
@@ -234,10 +234,10 @@ public:
 
         mln::ResourceOptions resourceOptions;
         resourceOptions.withCachePath(options.cachePath).withAssetPath(options.assetPath);
-        if (options.packReader) {
-            registerPackFileSources();
-            packs = std::make_shared<PackSet>(options.packIndex, options.packReader);
-            resourceOptions.withPlatformContext(packs.get());
+        if (options.reader) {
+            mln::telegram::registerReleaseFileSources();
+            release = std::make_shared<mln::telegram::MapRelease>(options.index, options.glyphsSize, options.reader);
+            resourceOptions.withPlatformContext(release.get());
         }
 
         map = std::make_unique<mln::Map>(*this,
@@ -250,7 +250,11 @@ public:
         map->jumpTo(mln::CameraOptions()
                         .withCenter(mln::LatLng{options.latitude, options.longitude})
                         .withZoom(options.zoom));
-        map->getStyle().loadURL(options.styleUrl);
+        if (!options.styleJson.empty()) {
+            map->getStyle().loadJSON(options.styleJson);
+        } else {
+            map->getStyle().loadURL(options.styleUrl);
+        }
     }
 
     ~Engine() override {
@@ -385,7 +389,7 @@ private:
     std::unique_ptr<Backend> backend;
     std::unique_ptr<mln::Renderer> renderer;
     // Its address is the map's platform context, so it outlives the map.
-    std::shared_ptr<PackSet> packs;
+    std::shared_ptr<mln::telegram::MapRelease> release;
     std::unique_ptr<mln::Map> map;
     std::shared_ptr<mln::UpdateParameters> parameters;
     PTP_WAIT wait = nullptr;

@@ -16,6 +16,7 @@ option(MLN_WITH_METAL "Build with Metal renderer" OFF)
 option(MLN_WITH_WEBGPU "Build with WebGPU renderer" OFF)
 option(MLN_WITH_D3D11 "Build with Direct3D 11 renderer" OFF)
 option(MLN_WITH_PMTILES "Build with PMTiles support" ON)
+option(MLN_WITH_TELEGRAM "Build the reader for Telegram's map releases" OFF)
 option(MLN_WITH_WERROR "Make all compilation warnings errors" ON)
 option(MLN_USE_UNORDERED_DENSE "Use ankerl dense containers for performance" ON)
 option(MLN_USE_TRACY "Enable Tracy instrumentation" OFF)
@@ -1297,6 +1298,10 @@ set_property(TARGET mbgl-core PROPERTY FOLDER MapLibre)
 add_library(
     Mapbox::Map ALIAS mbgl-core
 )
+
+if(MLN_WITH_TELEGRAM)
+    add_subdirectory(${PROJECT_SOURCE_DIR}/platform/telegram)
+endif()
 
 if(MLN_WITH_CORE_ONLY)
     return()

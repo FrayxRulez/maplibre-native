@@ -32,7 +32,7 @@ target_link_libraries(
     PRIVATE mbgl-vendor-args mbgl-compiler-options mbgl-core
 )
 
-if(WIN32)
+if(WIN32 AND MLN_WITH_LIBUV)
     find_package(libuv REQUIRED)
 
     target_link_libraries(

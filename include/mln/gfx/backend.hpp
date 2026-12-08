@@ -15,11 +15,14 @@ public:
         Metal,    ///< The Metal API backend
         Vulkan,   ///< The Vulkan API backend
         WebGPU,   ///< The WebGPU API backend
+        D3D11,    ///< The Direct3D 11 API backend
         TYPE_MAX, ///< Not a valid backend type, used to determine the number
                   ///< of available backends (ie for array allocation).
     };
 
-#if MLN_RENDER_BACKEND_WEBGPU
+#if MLN_RENDER_BACKEND_D3D11
+    static constexpr Type DefaultType = Type::D3D11;
+#elif MLN_RENDER_BACKEND_WEBGPU
     static constexpr Type DefaultType = Type::WebGPU;
 #elif MLN_RENDER_BACKEND_METAL
     static constexpr Type DefaultType = Type::Metal;
@@ -42,7 +45,9 @@ public:
 
     template <typename T, typename... Args>
     static std::unique_ptr<T> Create(Args... args) {
-#if MLN_RENDER_BACKEND_WEBGPU
+#if MLN_RENDER_BACKEND_D3D11
+        return Create<Type::D3D11, T, Args...>(std::forward<Args>(args)...);
+#elif MLN_RENDER_BACKEND_WEBGPU
         return Create<Type::WebGPU, T, Args...>(std::forward<Args>(args)...);
 #elif MLN_RENDER_BACKEND_METAL
         return Create<Type::Metal, T, Args...>(std::forward<Args>(args)...);

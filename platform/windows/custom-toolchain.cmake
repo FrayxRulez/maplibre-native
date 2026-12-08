@@ -1,7 +1,11 @@
 if(DEFINED ENV{VCINSTALLDIR})
     set(VCPKG_OVERLAY_TRIPLETS ${CMAKE_CURRENT_LIST_DIR}/vendor/vcpkg-custom-triplets)
-    set(VCPKG_DEFAULT_TRIPLET $ENV{VSCMD_ARG_TGT_ARCH}-windows)
-    set(VCPKG_TARGET_TRIPLET $ENV{VSCMD_ARG_TGT_ARCH}-windows)
+    if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+        set(VCPKG_DEFAULT_TRIPLET $ENV{VSCMD_ARG_TGT_ARCH}-uwp-static-md)
+    else()
+        set(VCPKG_DEFAULT_TRIPLET $ENV{VSCMD_ARG_TGT_ARCH}-windows)
+    endif()
+    set(VCPKG_TARGET_TRIPLET ${VCPKG_DEFAULT_TRIPLET})
 
     include(${CMAKE_CURRENT_LIST_DIR}/vendor/vcpkg/scripts/buildsystems/vcpkg.cmake)
 endif()

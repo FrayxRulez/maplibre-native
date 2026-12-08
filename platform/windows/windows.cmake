@@ -1,7 +1,18 @@
+# The app container has no libuv and no curl, so its build runs the event loop on the standard library and has
+# no HTTP client.
+if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    set(_MLN_LIBUV_DEFAULT OFF)
+else()
+    set(_MLN_LIBUV_DEFAULT ON)
+endif()
+option(MLN_WITH_LIBUV "Run the event loop on libuv and fetch over curl" ${_MLN_LIBUV_DEFAULT})
+unset(_MLN_LIBUV_DEFAULT)
+option(MLN_WITH_WINSQLITE "Use the SQLite built into Windows instead of the vendored one" ${MSVC})
+
 if(MSVC)
     if(MLN_WITH_EGL)
         set(_RENDERER EGL)
-    elseif(MLN_WITH_VULKAN)
+    elseif(MLN_WITH_VULKAN OR MLN_WITH_D3D11)
         set(_RENDERER Vulkan)
     else()
         set(_RENDERER OpenGL)
@@ -11,10 +22,21 @@ if(MSVC)
         set(WITH_ICU -With-ICU)
     endif()
 
-    execute_process(COMMAND powershell -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_LIST_DIR}/Get-VendorPackages.ps1 -Triplet ${VCPKG_TARGET_TRIPLET} -Renderer ${_RENDERER} ${WITH_ICU})
+    # The vendor script installs desktop-only ports; the app container's image libraries are installed separately.
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+        execute_process(COMMAND powershell -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_LIST_DIR}/Get-VendorPackages.ps1 -Triplet ${VCPKG_TARGET_TRIPLET} -Renderer ${_RENDERER} ${WITH_ICU})
+    endif()
     unset(_RENDERER)
 
     add_compile_definitions(NOMINMAX GHC_WIN_DISABLE_WSTRING_STORAGE_TYPE)
+
+    # What Visual Studio's app container projects set, so desktop-only APIs fail to compile or link here too.
+    if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+        add_compile_definitions(WINAPI_FAMILY=WINAPI_FAMILY_APP __WRL_NO_DEFAULT_LIB__)
+        add_link_options(
+            $<$<OR:$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>,$<STREQUAL:$<TARGET_PROPERTY:TYPE>,SHARED_LIBRARY>>:/APPCONTAINER>
+        )
+    endif()
 
     target_compile_options(
         mbgl-compiler-options
@@ -22,13 +44,15 @@ if(MSVC)
             /MP
     )
 
-    find_package(CURL REQUIRED)
+    if(MLN_WITH_LIBUV)
+        find_package(CURL REQUIRED)
+        find_package(libuv REQUIRED)
+        find_path(LIBUV_INCLUDE_DIRS uv.h)
+    endif()
     find_package(ICU OPTIONAL_COMPONENTS i18n uc)
     find_package(JPEG REQUIRED)
-    find_package(libuv REQUIRED)
     find_package(PNG REQUIRED)
     find_package(WebP REQUIRED)
-    find_path(LIBUV_INCLUDE_DIRS uv.h)
 elseif(DEFINED ENV{MSYSTEM})
     set(MSYS 1)
     set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
@@ -62,7 +86,6 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/database_file_source.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/file_source_manager.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/file_source_request.cpp
-        ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/http_file_source.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/local_file_request.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/local_file_source.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/mbtiles_file_source.cpp
@@ -75,7 +98,6 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/sqlite3.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/text/bidi.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/text/local_glyph_rasterizer.cpp
-        ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/async_task.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/compression.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/filesystem.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/i18n.cpp
@@ -86,13 +108,29 @@ target_sources(
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/monotonic_timer.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/png_reader.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/png_writer.cpp
-        ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/run_loop.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/string_stdlib.cpp
-        ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/timer.cpp
         ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/utf.cpp
         ${PROJECT_SOURCE_DIR}/platform/windows/src/thread.cpp
         ${PROJECT_SOURCE_DIR}/platform/windows/src/thread_local.cpp
 )
+
+if(MLN_WITH_LIBUV)
+    target_sources(
+        mbgl-core
+        PRIVATE
+            ${PROJECT_SOURCE_DIR}/platform/default/src/mln/storage/http_file_source.cpp
+            ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/async_task.cpp
+            ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/run_loop.cpp
+            ${PROJECT_SOURCE_DIR}/platform/default/src/mln/util/timer.cpp
+    )
+else()
+    target_sources(
+        mbgl-core
+        PRIVATE
+            ${PROJECT_SOURCE_DIR}/platform/windows/src/http_file_source_stub.cpp
+            ${PROJECT_SOURCE_DIR}/platform/windows/src/run_loop.cpp
+    )
+endif()
 
 target_compile_definitions(
     mbgl-core
@@ -140,6 +178,22 @@ if(MLN_WITH_EGL)
         PRIVATE
             KHRONOS_STATIC
     )
+elseif(MLN_WITH_D3D11)
+    target_sources(
+        mbgl-core
+        PRIVATE
+            ${PROJECT_SOURCE_DIR}/platform/default/src/mln/d3d11/headless_backend.cpp
+    )
+    target_link_libraries(
+        mbgl-core
+        PRIVATE
+            d3d11
+            dxgi
+            d3dcompiler
+            delayimp
+    )
+    # Shaders load from the precompiled table, so the compiler is only needed for a shader missing from it.
+    target_link_options(mbgl-core INTERFACE /DELAYLOAD:d3dcompiler_47.dll)
 elseif(MLN_WITH_VULKAN)
     target_include_directories(
          mbgl-core
@@ -192,7 +246,13 @@ target_include_directories(
 )
 
 include(${PROJECT_SOURCE_DIR}/vendor/nunicode.cmake)
-include(${PROJECT_SOURCE_DIR}/vendor/sqlite.cmake)
+if(MLN_WITH_WINSQLITE)
+    target_include_directories(mbgl-core BEFORE PRIVATE ${PROJECT_SOURCE_DIR}/platform/windows/winsqlite)
+    target_link_libraries(mbgl-core PRIVATE winsqlite3)
+else()
+    include(${PROJECT_SOURCE_DIR}/vendor/sqlite.cmake)
+    target_link_libraries(mbgl-core PRIVATE mbgl-vendor-sqlite)
+endif()
 
 if(NOT ${ICU_FOUND} OR "${ICU_VERSION}" VERSION_LESS 62.0 OR MLN_USE_BUILTIN_ICU)
     message(STATUS "ICU not found, too old or MLN_USE_BUILTIN_ICU requestd, using builtin.")
@@ -227,7 +287,7 @@ elseif(MSYS)
     )
 endif()
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-core
         PRIVATE
@@ -252,7 +312,6 @@ target_link_libraries(
         $<$<BOOL:${MLN_USE_BUILTIN_ICU}>:mbgl-vendor-icu>
         PNG::PNG
         mbgl-vendor-nunicode
-        mbgl-vendor-sqlite
 )
 
 add_subdirectory(${PROJECT_SOURCE_DIR}/bin)
@@ -260,9 +319,12 @@ add_subdirectory(${PROJECT_SOURCE_DIR}/expression-test)
 if(MLN_WITH_GLFW)
     add_subdirectory(${PROJECT_SOURCE_DIR}/platform/glfw)
 endif()
+if(MLN_WITH_D3D11)
+    add_subdirectory(${PROJECT_SOURCE_DIR}/platform/windows/control)
+endif()
 if(MLN_WITH_NODE)
     add_subdirectory(${PROJECT_SOURCE_DIR}/platform/node)
-elseif(MSVC)
+elseif(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-core
         PRIVATE
@@ -309,7 +371,7 @@ target_link_libraries(
         $<LINK_LIBRARY:WHOLE_ARCHIVE,mbgl-test>
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-test-runner
         PRIVATE
@@ -329,7 +391,7 @@ target_link_libraries(
         $<LINK_LIBRARY:WHOLE_ARCHIVE,mbgl-benchmark>
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-benchmark-runner
         PRIVATE
@@ -349,7 +411,7 @@ target_link_libraries(
         mbgl-render-test
 )
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-render-test-runner
         PRIVATE
@@ -357,7 +419,7 @@ if(MSVC)
     )
 endif()
 
-if(MSVC)
+if(MSVC AND MLN_WITH_LIBUV)
     target_link_libraries(
         mbgl-expression-test
         PRIVATE

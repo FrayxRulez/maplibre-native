@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <utility>
+#include <vector>
 
 #if (defined(MLN_RENDER_BACKEND_OPENGL) || defined(MLN_RENDER_BACKEND_VULKAN) || defined(MLN_RENDER_BACKEND_METAL) || \
      defined(MLN_RENDER_BACKEND_WEBGPU)) &&                                                                           \
@@ -145,8 +146,7 @@ private:
     bool show3DExtrusions = false;
 
     // Frame timer
-    int frames = 0;
-    float frameTime = 0;
+    std::vector<float> frameTimes;
     double lastReported = 0;
 
     int width = 1024;

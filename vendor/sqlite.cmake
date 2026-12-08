@@ -39,6 +39,11 @@ export(TARGETS
     APPEND FILE MapboxCoreTargets.cmake
 )
 
+# SQLite's build for the app partition, where its desktop file and heap calls do not exist.
+if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    target_compile_definitions(mbgl-vendor-sqlite PRIVATE SQLITE_OS_WINRT=1)
+endif()
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
     set_target_properties(mbgl-vendor-sqlite PROPERTIES COMPILE_FLAGS "-pthread")
 endif()

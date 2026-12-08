@@ -16,14 +16,21 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the options layout changes, so a host can refuse a library it was not built for. */
-#define MLN_ABI_VERSION 2
+#define MLN_ABI_VERSION 3
 
 typedef struct mln_view mln_view;
 typedef struct mln_read mln_read;
 
-/* Asks the host for part of a pack. It is called on the map's thread and must return at once; the host answers
-   exactly once, on any thread, with mln_read_complete or mln_read_fail. */
-typedef void(__stdcall* mln_read_fn)(void* context, int64_t pack, uint64_t offset, uint32_t length, mln_read* read);
+/* The files of a release the map reads in parts. */
+#define MLN_FILE_PACK 0   /* a pack, named by its root's PMTiles tile id */
+#define MLN_FILE_GLYPHS 1 /* glyphs.zip; pack is zero */
+
+/* Asks the host for part of a file of the release. It is called on the map's thread and must return at once; the host
+   answers exactly once, on any thread, with mln_read_complete or mln_read_fail. It answers with fewer bytes than asked
+   only where the range runs past the end of the file: a pack's size is not in the index, so the first read of a pack
+   asks for more than a small one has. */
+typedef void(__stdcall* mln_read_fn)(
+    void* context, int32_t file, uint64_t pack, uint64_t offset, uint32_t length, mln_read* read);
 
 /* Where the camera is: once when it starts to move, and again with where it came to rest. Called on the map's
    thread, which it must not block. */
@@ -33,11 +40,16 @@ typedef void(__stdcall* mln_camera_fn)(void* context, int32_t moving, double lat
 typedef void(__stdcall* mln_release_fn)(void* context);
 
 typedef struct mln_view_options {
+    /* The style as UTF-8 JSON, which wins over style_url when both are set. */
+    const char* style_json;
     const char* style_url;
     const char* asset_path;
 
-    /* The pack index as UTF-8 JSON, for a style whose tiles are pack://tiles/{z}/{x}/{y}. */
-    const char* pack_index;
+    /* For a style whose tiles are packs://{z}/{x}/{y} and whose glyphs are glyphs://{fontstack}/{range}.pbf: the
+       release's index.bin, the size of its glyphs.zip, and read for both. */
+    const void* index;
+    uint32_t index_size;
+    uint64_t glyphs_size;
     mln_read_fn read;
     mln_camera_fn camera;
     mln_release_fn release;

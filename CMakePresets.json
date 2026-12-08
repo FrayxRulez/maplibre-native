@@ -368,6 +368,7 @@
       "inherits": "windows",
       "cacheVariables": {
         "MLN_WITH_D3D11": "ON",
+        "MLN_WITH_TELEGRAM": "ON",
         "MLN_WITH_GLFW": "OFF"
       }
     },

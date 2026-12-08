@@ -14,7 +14,7 @@ struct mln_view {
 };
 
 struct mln_read {
-    mapcontrol::PackReadDone done;
+    mln::telegram::MapReadDone done;
 };
 
 namespace {
@@ -72,6 +72,7 @@ mln_view* __stdcall mln_view_create(const mln_view_options* options, char* error
 
     try {
         mapcontrol::MapViewOptions settings;
+        settings.styleJson = options->style_json ? options->style_json : "";
         settings.styleUrl = options->style_url ? options->style_url : "";
         settings.assetPath = options->asset_path ? options->asset_path : "";
         settings.latitude = options->latitude;
@@ -81,12 +82,16 @@ mln_view* __stdcall mln_view_create(const mln_view_options* options, char* error
         settings.height = options->height;
         settings.pixelRatio = options->pixel_ratio > 0 ? options->pixel_ratio : 1;
 
-        if (options->read && options->pack_index) {
-            settings.packIndex = options->pack_index;
-            settings.packReader = [host, read = options->read](
-                                      int64_t pack, uint64_t offset, uint32_t length, mapcontrol::PackReadDone done) {
+        if (options->read && options->index) {
+            settings.index.assign(static_cast<const char*>(options->index), options->index_size);
+            settings.glyphsSize = options->glyphs_size;
+            settings.reader = [host, read = options->read](mln::telegram::MapFile file,
+                                                           uint64_t pack,
+                                                           uint64_t offset,
+                                                           uint32_t length,
+                                                           mln::telegram::MapReadDone done) {
                 auto request = std::make_unique<mln_read>(mln_read{std::move(done)});
-                read(host->context, pack, offset, length, request.release());
+                read(host->context, static_cast<int32_t>(file), pack, offset, length, request.release());
             };
         }
 

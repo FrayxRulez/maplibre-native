@@ -1,5 +1,7 @@
 #pragma once
 
+#include <release_source.hpp>
+
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -9,28 +11,25 @@ struct IDXGISwapChain1;
 
 namespace mapcontrol {
 
-/// What a PackReader hands back: the bytes, or none and why not.
-using PackReadDone = std::function<void(std::shared_ptr<const std::string> bytes, const std::string& error)>;
-
-/// Reads part of a pack, which the pack index names by an id of the host's choosing. It may answer on any thread, but
-/// exactly once.
-using PackReader = std::function<void(int64_t pack, uint64_t offset, uint32_t length, PackReadDone done)>;
-
 /// Where the camera is: called once when it starts to move, and again with where it came to rest. Called on the map's
 /// thread, which it must not block.
 using CameraChanged = std::function<void(bool moving, double latitude, double longitude, double zoom)>;
 
 struct MapViewOptions {
+    /// The style itself, which wins over styleUrl when both are set.
+    std::string styleJson;
     std::string styleUrl;
     std::string cachePath;
 
     /// Root of asset:// URLs, for a style, glyphs and sprites that ship with the host.
     std::string assetPath;
 
-    /// For a style whose tiles are pack://tiles/{z}/{x}/{y}: the pack index, as JSON, and how to read the packs it
-    /// lists. Such a map keeps no tile cache of its own, since the reader's store already holds the packs.
-    std::string packIndex;
-    PackReader packReader;
+    /// For a style whose tiles are packs://{z}/{x}/{y} and whose glyphs are glyphs://{fontstack}/{range}.pbf: the
+    /// release's index.bin, the size of its glyphs.zip and how to read both. Such a map keeps no tile cache of its own,
+    /// since the reader's store already holds the files.
+    std::string index;
+    uint64_t glyphsSize = 0;
+    mln::telegram::MapReader reader;
     CameraChanged cameraChanged;
     double latitude = 0;
     double longitude = 0;

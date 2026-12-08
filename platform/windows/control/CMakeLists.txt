@@ -1,7 +1,6 @@
 add_library(
     mbgl-windows-control STATIC
     ${CMAKE_CURRENT_LIST_DIR}/map_view.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/pack_source.cpp
 )
 
 target_include_directories(
@@ -12,8 +11,8 @@ target_include_directories(
 
 target_link_libraries(
     mbgl-windows-control
-    PRIVATE mbgl-compiler-options mbgl-vendor-pmtiles mbgl-vendor-rapidjson
-    PUBLIC mbgl-core dxgi d3d11
+    PRIVATE mbgl-compiler-options
+    PUBLIC mbgl-core mbgl-telegram dxgi d3d11
 )
 
 # The library a host loads: the view behind a C ABI, with everything it needs linked in.
@@ -34,17 +33,6 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 
     target_link_libraries(
         mbgl-windows-control-demo
-        PRIVATE mbgl-compiler-options mbgl-windows-control mbgl-vendor-rapidjson dcomp
-    )
-
-    add_executable(
-        mbgl-pack-render
-        ${CMAKE_CURRENT_LIST_DIR}/pack_render.cpp
-    )
-
-    target_include_directories(mbgl-pack-render PRIVATE ${PROJECT_SOURCE_DIR}/src)
-    target_link_libraries(
-        mbgl-pack-render
-        PRIVATE mbgl-compiler-options mbgl-windows-control mbgl-vendor-rapidjson
+        PRIVATE mbgl-compiler-options mbgl-windows-control dcomp
     )
 endif()

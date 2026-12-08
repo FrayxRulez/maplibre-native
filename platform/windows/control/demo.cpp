@@ -1,7 +1,7 @@
 // Hosts a MapView the way a SwapChainPanel would: its composition swap chain on a DirectComposition visual, with the
 // window's thread only forwarding input. Drag to pan, wheel to zoom at the cursor, double-click to zoom in.
 
-#include "local_packs.hpp"
+#include <local_release.hpp>
 #include "map_view.hpp"
 
 #ifndef UNICODE
@@ -160,12 +160,16 @@ int main(int argc, char* argv[]) {
     options.assetPath = option(argc, argv, "--assets", "");
 
     try {
-        // --index, --state and --packs read the tiles from packs, as the app does.
-        if (const char* index = option(argc, argv, "--index", nullptr)) {
-            options.packIndex = mapcontrol::readFile(index);
-            options.packReader = mapcontrol::localPacks(option(argc, argv, "--packs", "."),
-                                            option(argc, argv, "--state", "state.json"),
-                                            std::atoi(option(argc, argv, "--delay", "0")));
+        // --release reads the tiles and glyphs from a release's folder, as the app does, with the style that
+        // --style-json names.
+        if (const char* style = option(argc, argv, "--style-json", nullptr)) {
+            options.styleJson = mln::telegram::readFile(style);
+        }
+        if (const char* directory = option(argc, argv, "--release", nullptr)) {
+            auto local = mln::telegram::localRelease(directory, std::atoi(option(argc, argv, "--delay", "0")));
+            options.index = std::move(local.index);
+            options.glyphsSize = local.glyphsSize;
+            options.reader = std::move(local.reader);
         }
 
         demo.map = std::make_unique<mapcontrol::MapView>(options);

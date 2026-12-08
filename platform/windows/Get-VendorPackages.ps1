@@ -1,7 +1,9 @@
 param(
 	[Parameter(Mandatory=$true)][string]$Triplet,
 	[Parameter(Mandatory=$true)][string]$Renderer,
-    [Parameter(Mandatory=$false)][switch]${With-ICU}
+    [Parameter(Mandatory=$false)][switch]${With-ICU},
+    # The app container has no curl, glfw or libuv, so its build takes only the image libraries.
+    [Parameter(Mandatory=$false)][switch]$Store
 )
 
 Set-Location (Split-Path $MyInvocation.MyCommand.Path -Parent)
@@ -41,8 +43,8 @@ if(-not (Test-Path ('{0}\vcpkg.exe' -f $vcpkg_temp_dir)))
         ('--overlay-triplets={0}' -f [System.IO.Path]::Combine($PWD.Path, 'vendor', 'vcpkg-custom-triplets')),
         ('--triplet={0}' -f $Triplet),
         '--clean-after-build',
-        'install', 'curl', 'glfw3', 'libuv', 'libjpeg-turbo', 'libpng', 'libwebp'
-    ) + $renderer_packages + $(if(${With-ICU}) {@('icu')} else {@()})
+        'install', 'libjpeg-turbo', 'libpng', 'libwebp'
+    ) + $(if($Store) {@()} else {@('curl', 'glfw3', 'libuv') + $renderer_packages}) + $(if(${With-ICU}) {@('icu')} else {@()})
 )
 
 subst $vcpkg_temp_dir /D

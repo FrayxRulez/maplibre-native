@@ -22,10 +22,11 @@ if(MSVC)
         set(WITH_ICU -With-ICU)
     endif()
 
-    # The vendor script installs desktop-only ports; the app container's image libraries are installed separately.
-    if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
-        execute_process(COMMAND powershell -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_LIST_DIR}/Get-VendorPackages.ps1 -Triplet ${VCPKG_TARGET_TRIPLET} -Renderer ${_RENDERER} ${WITH_ICU})
+    if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+        set(_STORE -Store)
     endif()
+    execute_process(COMMAND powershell -ExecutionPolicy Bypass -File ${CMAKE_CURRENT_LIST_DIR}/Get-VendorPackages.ps1 -Triplet ${VCPKG_TARGET_TRIPLET} -Renderer ${_RENDERER} ${WITH_ICU} ${_STORE})
+    unset(_STORE)
     unset(_RENDERER)
 
     add_compile_definitions(NOMINMAX GHC_WIN_DISABLE_WSTRING_STORAGE_TYPE)

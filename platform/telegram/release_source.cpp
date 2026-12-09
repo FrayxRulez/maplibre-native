@@ -1,10 +1,8 @@
 #include "release_source.hpp"
 
 #include <mln/actor/scheduler.hpp>
-#include <mln/storage/database_file_source.hpp>
 #include <mln/storage/file_source.hpp>
 #include <mln/storage/file_source_manager.hpp>
-#include <mln/storage/online_file_source.hpp>
 #include <mln/storage/resource.hpp>
 #include <mln/storage/resource_options.hpp>
 #include <mln/storage/response.hpp>
@@ -631,24 +629,28 @@ void registerReleaseFileSources() {
     static std::once_flag once;
     std::call_once(once, [] {
         auto* manager = mln::FileSourceManager::get();
+        auto network = manager->unRegisterFileSourceFactory(mln::FileSourceType::Network);
+        auto database = manager->unRegisterFileSourceFactory(mln::FileSourceType::Database);
         manager->registerFileSourceFactory(
             mln::FileSourceType::Network,
-            [](const mln::ResourceOptions& resourceOptions,
-               const mln::ClientOptions& clientOptions) -> std::unique_ptr<mln::FileSource> {
+            [network = std::move(network)](
+                const mln::ResourceOptions& resourceOptions,
+                const mln::ClientOptions& clientOptions) -> std::unique_ptr<mln::FileSource> {
                 if (auto* release = releaseOf(resourceOptions)) {
                     return std::make_unique<PackFileSource>(
                         release->shared_from_this(), resourceOptions, clientOptions);
                 }
-                return std::make_unique<mln::OnlineFileSource>(resourceOptions, clientOptions);
+                return network ? network(resourceOptions, clientOptions) : nullptr;
             });
         manager->registerFileSourceFactory(
             mln::FileSourceType::Database,
-            [](const mln::ResourceOptions& resourceOptions,
-               const mln::ClientOptions& clientOptions) -> std::unique_ptr<mln::FileSource> {
+            [database = std::move(database)](
+                const mln::ResourceOptions& resourceOptions,
+                const mln::ClientOptions& clientOptions) -> std::unique_ptr<mln::FileSource> {
                 if (releaseOf(resourceOptions)) {
                     return std::make_unique<NoCache>(resourceOptions, clientOptions);
                 }
-                return std::make_unique<mln::DatabaseFileSource>(resourceOptions, clientOptions);
+                return database ? database(resourceOptions, clientOptions) : nullptr;
             });
     });
 }

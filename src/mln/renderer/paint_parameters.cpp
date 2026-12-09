@@ -27,6 +27,12 @@
 #include <mln/shaders/d3d11/clipping_mask.hpp>
 #endif // MLN_RENDER_BACKEND_D3D11
 
+#if MLN_RENDER_BACKEND_SOFTWARE
+#include <mln/software/context.hpp>
+#include <mln/software/render_pass.hpp>
+#include <mln/shaders/software/clipping_mask.hpp>
+#endif // MLN_RENDER_BACKEND_SOFTWARE
+
 #if MLN_RENDER_BACKEND_METAL
 #include <mln/mtl/context.hpp>
 #include <mln/shaders/mtl/clipping_mask.hpp>
@@ -147,6 +153,14 @@ using GetTileIDFunc = const UnwrappedTileID& (*)(const typename TIter::value_typ
 
 using TileMaskIDMap = std::map<UnwrappedTileID, int32_t>;
 
+#if MLN_RENDER_BACKEND_SOFTWARE
+using TileMaskContext = software::Context;
+using TileMaskRenderPass = software::RenderPass;
+#elif MLN_RENDER_BACKEND_D3D11
+using TileMaskContext = d3d11::Context;
+using TileMaskRenderPass = d3d11::RenderPass;
+#endif
+
 // Check whether we can reuse a clip mask for a new set of tiles
 bool tileIDsCovered(const RenderTiles& tiles, const TileMaskIDMap& idMap) {
     return idMap.size() == tiles->size() &&
@@ -161,8 +175,8 @@ void PaintParameters::clearStencil() {
     nextStencilID = 1;
     tileClippingMaskIDs.clear();
 
-#if MLN_RENDER_BACKEND_D3D11
-    static_cast<d3d11::RenderPass&>(*renderPass).clearStencil(0);
+#if MLN_RENDER_BACKEND_D3D11 || MLN_RENDER_BACKEND_SOFTWARE
+    static_cast<TileMaskRenderPass&>(*renderPass).clearStencil(0);
     context.renderingStats().stencilClears++;
 #elif MLN_RENDER_BACKEND_METAL
     auto& mtlContext = static_cast<mtl::Context&>(context);
@@ -241,7 +255,7 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         webgpuContext.renderTileClippingMasks(*renderPass, staticData, tileUBOs);
         webgpuContext.renderingStats().stencilUpdates++;
     }
-#elif MLN_RENDER_BACKEND_D3D11
+#elif MLN_RENDER_BACKEND_D3D11 || MLN_RENDER_BACKEND_SOFTWARE
     // Assign a stencil ID and build a UBO for each tile in the set
     std::vector<shaders::ClipUBO> tileUBOs;
     for (const auto& tileRef : *renderTiles) {
@@ -273,10 +287,10 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         const auto debugGroup = renderPass->createDebugGroup("tile-clip-masks");
 #endif
 
-        auto& d3dContext = static_cast<d3d11::Context&>(context);
-        d3dContext.renderTileClippingMasks(*renderPass, staticData, tileUBOs);
+        auto& backendContext = static_cast<TileMaskContext&>(context);
+        backendContext.renderTileClippingMasks(*renderPass, staticData, tileUBOs);
 
-        d3dContext.renderingStats().stencilUpdates++;
+        backendContext.renderingStats().stencilUpdates++;
     }
 
 #elif MLN_RENDER_BACKEND_METAL

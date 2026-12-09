@@ -16,11 +16,14 @@ public:
         Vulkan,   ///< The Vulkan API backend
         WebGPU,   ///< The WebGPU API backend
         D3D11,    ///< The Direct3D 11 API backend
+        Software, ///< The CPU software renderer
         TYPE_MAX, ///< Not a valid backend type, used to determine the number
                   ///< of available backends (ie for array allocation).
     };
 
-#if MLN_RENDER_BACKEND_D3D11
+#if MLN_RENDER_BACKEND_SOFTWARE
+    static constexpr Type DefaultType = Type::Software;
+#elif MLN_RENDER_BACKEND_D3D11
     static constexpr Type DefaultType = Type::D3D11;
 #elif MLN_RENDER_BACKEND_WEBGPU
     static constexpr Type DefaultType = Type::WebGPU;
@@ -45,7 +48,9 @@ public:
 
     template <typename T, typename... Args>
     static std::unique_ptr<T> Create(Args... args) {
-#if MLN_RENDER_BACKEND_D3D11
+#if MLN_RENDER_BACKEND_SOFTWARE
+        return Create<Type::Software, T, Args...>(std::forward<Args>(args)...);
+#elif MLN_RENDER_BACKEND_D3D11
         return Create<Type::D3D11, T, Args...>(std::forward<Args>(args)...);
 #elif MLN_RENDER_BACKEND_WEBGPU
         return Create<Type::WebGPU, T, Args...>(std::forward<Args>(args)...);

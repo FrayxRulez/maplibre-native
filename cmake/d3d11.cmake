@@ -32,6 +32,7 @@ list(APPEND
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/clipping_mask.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/common.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill_extrusion.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/line.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/precompiled_shaders.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/shader_group.hpp

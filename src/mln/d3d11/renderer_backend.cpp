@@ -6,6 +6,7 @@
 #include <mln/shaders/d3d11/circle.hpp>
 #include <mln/shaders/d3d11/clipping_mask.hpp>
 #include <mln/shaders/d3d11/fill.hpp>
+#include <mln/shaders/d3d11/fill_extrusion.hpp>
 #include <mln/shaders/d3d11/line.hpp>
 #include <mln/shaders/d3d11/shader_group.hpp>
 #include <mln/shaders/d3d11/symbol.hpp>
@@ -142,6 +143,7 @@ void RendererBackend::initShaders(gfx::ShaderRegistry& shaders, const ProgramPar
                   shaders::BuiltIn::FillOutlineShader,
                   shaders::BuiltIn::FillPatternShader,
                   shaders::BuiltIn::FillOutlinePatternShader,
+                  shaders::BuiltIn::FillExtrusionShader,
                   shaders::BuiltIn::LineShader,
                   shaders::BuiltIn::LineSDFShader,
                   shaders::BuiltIn::SymbolIconShader,

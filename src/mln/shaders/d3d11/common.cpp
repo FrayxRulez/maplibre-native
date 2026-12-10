@@ -103,6 +103,8 @@ std::string build() {
     MLN_D3D11_DEFINE(idFillDrawableUBO);
     MLN_D3D11_DEFINE(idFillTilePropsUBO);
     MLN_D3D11_DEFINE(idFillEvaluatedPropsUBO);
+    MLN_D3D11_DEFINE(idFillExtrusionDrawableUBO);
+    MLN_D3D11_DEFINE(idFillExtrusionPropsUBO);
     MLN_D3D11_DEFINE(idLineDrawableUBO);
     MLN_D3D11_DEFINE(idLineTilePropsUBO);
     MLN_D3D11_DEFINE(idLineEvaluatedPropsUBO);

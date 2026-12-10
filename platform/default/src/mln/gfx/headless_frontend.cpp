@@ -11,6 +11,25 @@
 
 namespace mln {
 
+namespace {
+
+Size physicalSize(const Size size, const float pixelRatio) {
+    return {static_cast<uint32_t>(size.width * pixelRatio), static_cast<uint32_t>(size.height * pixelRatio)};
+}
+
+std::unique_ptr<gfx::HeadlessBackend> prepareBackend(std::unique_ptr<gfx::HeadlessBackend> backend,
+                                                     const Size size,
+                                                     gfx::HeadlessBackend::SwapBehaviour swapBehavior,
+                                                     const gfx::ContextMode contextMode) {
+    if (!backend) {
+        return gfx::HeadlessBackend::Create(size, swapBehavior, contextMode);
+    }
+    backend->setSize(size);
+    return backend;
+}
+
+} // namespace
+
 HeadlessFrontend::HeadlessFrontend(float pixelRatio_,
                                    gfx::HeadlessBackend::SwapBehaviour swapBehavior,
                                    const gfx::ContextMode contextMode,
@@ -23,13 +42,19 @@ HeadlessFrontend::HeadlessFrontend(Size size_,
                                    const gfx::ContextMode contextMode,
                                    const std::optional<std::string>& localFontFamily,
                                    bool invalidateOnUpdate_)
+    : HeadlessFrontend(size_, pixelRatio_, nullptr, swapBehavior, contextMode, localFontFamily, invalidateOnUpdate_) {}
+
+HeadlessFrontend::HeadlessFrontend(Size size_,
+                                   float pixelRatio_,
+                                   std::unique_ptr<gfx::HeadlessBackend> backend_,
+                                   gfx::HeadlessBackend::SwapBehaviour swapBehavior,
+                                   const gfx::ContextMode contextMode,
+                                   const std::optional<std::string>& localFontFamily,
+                                   bool invalidateOnUpdate_)
     : size(size_),
       pixelRatio(pixelRatio_),
       frameTime(0),
-      backend(gfx::HeadlessBackend::Create(
-          {static_cast<uint32_t>(size.width * pixelRatio), static_cast<uint32_t>(size.height * pixelRatio)},
-          swapBehavior,
-          contextMode)),
+      backend(prepareBackend(std::move(backend_), physicalSize(size, pixelRatio), swapBehavior, contextMode)),
       asyncInvalidate([this] { renderFrame(); }),
       invalidateOnUpdate(invalidateOnUpdate_),
       renderer(std::make_unique<Renderer>(*getBackend(), pixelRatio, localFontFamily)) {}
@@ -123,8 +148,7 @@ LatLng HeadlessFrontend::latLngForPixel(const ScreenCoordinate& point) {
 void HeadlessFrontend::setSize(Size size_) {
     if (size != size_) {
         size = size_;
-        backend->setSize(
-            {static_cast<uint32_t>(size_.width * pixelRatio), static_cast<uint32_t>(size_.height * pixelRatio)});
+        backend->setSize(physicalSize(size_, pixelRatio));
     }
 }
 

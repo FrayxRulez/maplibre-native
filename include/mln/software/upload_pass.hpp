@@ -11,8 +11,6 @@
 namespace mln {
 namespace gfx {
 class Renderable;
-class VertexVectorBase;
-using VertexVectorBasePtr = std::shared_ptr<VertexVectorBase>;
 } // namespace gfx
 
 namespace software {
@@ -45,12 +43,6 @@ public:
                                                                         gfx::BufferUsageType,
                                                                         bool persistent) override;
     void updateIndexBufferResource(gfx::IndexBufferResource&, const void* data, std::size_t size) override;
-
-    /// The buffer of a shared vertex vector, created on first use and kept in the vector, so it outlives the bucket's
-    /// release of the vector's data; updated when the vector changed.
-    const gfx::UniqueVertexBufferResource& getBuffer(const gfx::VertexVectorBasePtr&,
-                                                     gfx::BufferUsageType,
-                                                     bool forceUpdate);
 
     /// One binding per program attribute, at the attribute's index: a provided attribute binds its buffer with its
     /// offset, stride and vertex offset; an attribute the drawable doesn't provide binds no buffer and reads zero; a

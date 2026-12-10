@@ -7,6 +7,9 @@
 #include <mln/util/logging.hpp>
 #include <mln/gfx/gfx_types.hpp>
 
+#include <cassert>
+#include <cstring>
+
 namespace mln {
 namespace gfx {
 
@@ -88,6 +91,30 @@ void DrawableBuilder::flush(gfx::Context& context) {
     if (currentDrawable) {
         drawables.emplace_back(std::move(currentDrawable));
     }
+}
+
+void DrawableBuilder::finalizeGeometry() {
+    auto& drawable = *currentDrawable;
+
+    if (impl->rawVerticesCount) {
+        auto raw = impl->rawVertices;
+        drawable.setVertices(std::move(raw), impl->rawVerticesCount, impl->rawVerticesType);
+    } else {
+        const auto& verts = impl->vertices.vector();
+        constexpr auto vertSize = sizeof(std::remove_reference<decltype(verts)>::type::value_type);
+        std::vector<uint8_t> raw(verts.size() * vertSize);
+        std::memcpy(raw.data(), verts.data(), raw.size());
+        drawable.setVertices(std::move(raw), verts.size(), gfx::AttributeDataType::Short2);
+    }
+
+    if (!impl->sharedIndexes && !impl->buildIndexes.empty()) {
+        impl->sharedIndexes = std::make_shared<gfx::IndexVectorBase>(std::move(impl->buildIndexes));
+    }
+    assert(impl->sharedIndexes && impl->sharedIndexes->elements());
+    drawable.setIndexData(std::move(impl->sharedIndexes), std::move(impl->segments));
+
+    impl->clear();
+    textures.fill(nullptr);
 }
 
 util::SimpleIdentity DrawableBuilder::getDrawableId() {

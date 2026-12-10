@@ -6,8 +6,6 @@
 namespace mln {
 namespace software {
 
-class UploadPass;
-
 class VertexAttribute final : public gfx::VertexAttribute {
 public:
     VertexAttribute(int index_, gfx::AttributeDataType dataType_, std::size_t count_)
@@ -16,12 +14,6 @@ public:
     VertexAttribute(VertexAttribute&& other)
         : gfx::VertexAttribute(std::move(other)) {}
     ~VertexAttribute() override = default;
-
-    /// The buffer of the attribute's shared vertex vector, or of its own raw data, which moves into a new buffer.
-    static const gfx::UniqueVertexBufferResource& getBuffer(gfx::VertexAttribute&,
-                                                            UploadPass&,
-                                                            const gfx::BufferUsageType,
-                                                            bool forceUpdate);
 };
 
 class VertexAttributeArray final : public gfx::VertexAttributeArray {

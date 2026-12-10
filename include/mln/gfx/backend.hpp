@@ -17,6 +17,7 @@ public:
         WebGPU,   ///< The WebGPU API backend
         D3D11,    ///< The Direct3D 11 API backend
         Software, ///< The CPU software renderer
+        QRhi,     ///< Qt's rendering hardware interface
         TYPE_MAX, ///< Not a valid backend type, used to determine the number
                   ///< of available backends (ie for array allocation).
     };

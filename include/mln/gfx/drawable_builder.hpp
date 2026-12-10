@@ -225,6 +225,10 @@ protected:
     /// Setup the SDK-specific aspects after all the values are present
     virtual void init() = 0;
 
+    /// Move the vertices, indexes and segments into the current drawable and reset for the next one, for an `init` that
+    /// has set up the drawable's own attributes
+    void finalizeGeometry();
+
 protected:
     std::string name;
     std::string drawableName;

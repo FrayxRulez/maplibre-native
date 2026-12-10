@@ -33,6 +33,13 @@ public:
                      gfx::ContextMode mode = gfx::ContextMode::Unique,
                      const std::optional<std::string>& localFontFamily = std::nullopt,
                      bool invalidateOnUpdate_ = true);
+    HeadlessFrontend(Size,
+                     float pixelRatio_,
+                     std::unique_ptr<gfx::HeadlessBackend> backend_,
+                     gfx::HeadlessBackend::SwapBehaviour swapBehavior = gfx::HeadlessBackend::SwapBehaviour::NoFlush,
+                     gfx::ContextMode mode = gfx::ContextMode::Unique,
+                     const std::optional<std::string>& localFontFamily = std::nullopt,
+                     bool invalidateOnUpdate_ = true);
     ~HeadlessFrontend() override;
 
     void reset() override;

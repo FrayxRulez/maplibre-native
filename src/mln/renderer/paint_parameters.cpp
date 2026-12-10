@@ -33,6 +33,10 @@
 #include <mln/shaders/software/clipping_mask.hpp>
 #endif // MLN_RENDER_BACKEND_SOFTWARE
 
+#if MLN_RENDER_BACKEND_QRHI
+#include <mln/qrhi/context.hpp>
+#endif // MLN_RENDER_BACKEND_QRHI
+
 #if MLN_RENDER_BACKEND_METAL
 #include <mln/mtl/context.hpp>
 #include <mln/shaders/mtl/clipping_mask.hpp>
@@ -175,6 +179,14 @@ void PaintParameters::clearStencil() {
     nextStencilID = 1;
     tileClippingMaskIDs.clear();
 
+#if MLN_RENDER_BACKEND_QRHI
+    if (const auto qrhiContext = dynamic_cast<qrhi::Context*>(&context)) {
+        qrhiContext->clearStencil(*renderPass);
+        context.renderingStats().stencilClears++;
+        return;
+    }
+#endif // MLN_RENDER_BACKEND_QRHI
+
 #if MLN_RENDER_BACKEND_D3D11 || MLN_RENDER_BACKEND_SOFTWARE
     static_cast<TileMaskRenderPass&>(*renderPass).clearStencil(0);
     context.renderingStats().stencilClears++;
@@ -256,6 +268,10 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         webgpuContext.renderingStats().stencilUpdates++;
     }
 #elif MLN_RENDER_BACKEND_D3D11 || MLN_RENDER_BACKEND_SOFTWARE
+#if MLN_RENDER_BACKEND_QRHI
+    const auto qrhiContext = dynamic_cast<qrhi::Context*>(&context);
+#endif // MLN_RENDER_BACKEND_QRHI
+
     // Assign a stencil ID and build a UBO for each tile in the set
     std::vector<shaders::ClipUBO> tileUBOs;
     for (const auto& tileRef : *renderTiles) {
@@ -271,6 +287,13 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
             continue;
         }
 
+#if MLN_RENDER_BACKEND_QRHI
+        // QRhi draws the matrices the tiles' layer groups prepared before the pass.
+        if (qrhiContext) {
+            continue;
+        }
+#endif // MLN_RENDER_BACKEND_QRHI
+
         if (tileUBOs.empty()) {
             tileUBOs.reserve(count);
         }
@@ -281,6 +304,17 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
                                                .pad2 = 0,
                                                .pad3 = 0});
     }
+
+#if MLN_RENDER_BACKEND_QRHI
+    if (qrhiContext && !tileClippingMaskIDs.empty()) {
+#if !defined(NDEBUG)
+        const auto debugGroup = renderPass->createDebugGroup("tile-clip-masks");
+#endif
+
+        qrhiContext->renderTileClippingMasks(*renderPass, tileClippingMaskIDs);
+        qrhiContext->renderingStats().stencilUpdates++;
+    }
+#endif // MLN_RENDER_BACKEND_QRHI
 
     if (!tileUBOs.empty()) {
 #if !defined(NDEBUG)

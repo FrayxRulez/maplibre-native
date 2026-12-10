@@ -1,5 +1,5 @@
 // Renders one view to a PNG through the pack source, the way the control reads a release, without a window.
-// mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms]
+// mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing]]]
 
 #include "local_release.hpp"
 #include "release_source.hpp"
@@ -32,7 +32,7 @@ struct Observer : mln::MapObserver {
 
 int main(int argc, char* argv[]) {
     if (argc < 7) {
-        std::fprintf(stderr, "mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms]\n");
+        std::fprintf(stderr, "mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing]]]\n");
         return 2;
     }
     try {
@@ -73,7 +73,9 @@ int main(int argc, char* argv[]) {
         map.getStyle().loadJSON(mln::telegram::readFile(argv[2]));
         map.jumpTo(mln::CameraOptions()
                        .withCenter(mln::LatLng{std::atof(argv[4]), std::atof(argv[3])})
-                       .withZoom(std::atof(argv[5])));
+                       .withZoom(std::atof(argv[5]))
+                       .withPitch(argc > 8 ? std::atof(argv[8]) : 0.0)
+                       .withBearing(argc > 9 ? std::atof(argv[9]) : 0.0));
         std::ofstream(argv[6], std::ios::binary) << mln::encodePNG(frontend.render(map).image);
         return 0;
     } catch (const std::exception& error) {

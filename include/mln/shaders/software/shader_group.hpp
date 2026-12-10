@@ -22,6 +22,7 @@ public:
 
     gfx::ShaderPtr getOrCreateShader(gfx::Context&,
                                      const StringIDSetsPair& propertiesAsUniforms,
+                                     gfx::ProjectionVariant,
                                      std::string_view /*firstAttribName*/) override {
         using ShaderSource = shaders::ShaderSource<ShaderID, gfx::Backend::Type::Software>;
         const std::string shaderName = getShaderName(ShaderSource::name, propertyHash(propertiesAsUniforms));

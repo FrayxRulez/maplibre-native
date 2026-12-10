@@ -52,7 +52,9 @@ public:
                                               bool persistent = false,
                                               bool ssbo = false) override;
     gfx::UniqueUniformBufferArray createLayerUniformBufferArray() override;
-    gfx::ShaderProgramBasePtr getGenericShader(gfx::ShaderRegistry&, const std::string& name) override;
+    gfx::ShaderProgramBasePtr getGenericShader(gfx::ShaderRegistry&,
+                                               const std::string& name,
+                                               gfx::ProjectionVariant) override;
     TileLayerGroupPtr createTileLayerGroup(int32_t layerIndex, std::size_t initialCapacity, std::string name) override;
     LayerGroupPtr createLayerGroup(int32_t layerIndex, std::size_t initialCapacity, std::string name) override;
     gfx::Texture2DPtr createTexture2D() override;
@@ -60,6 +62,7 @@ public:
     RenderTargetPtr createRenderTarget(const Size size, const gfx::TextureChannelDataType type) override;
 
     void resetState(gfx::DepthMode depthMode, gfx::ColorMode colorMode) override;
+    void releaseGlobeClipMasks() override {}
     void setDirtyState() override;
 
     std::unique_ptr<gfx::OffscreenTexture> createOffscreenTexture(Size,

@@ -363,9 +363,11 @@ gfx::UniqueUniformBufferArray Context::createLayerUniformBufferArray() {
     return std::make_unique<UniformBufferArray>();
 }
 
-gfx::ShaderProgramBasePtr Context::getGenericShader(gfx::ShaderRegistry& shaders, const std::string& name) {
+gfx::ShaderProgramBasePtr Context::getGenericShader(gfx::ShaderRegistry& shaders,
+                                                    const std::string& name,
+                                                    gfx::ProjectionVariant variant) {
     const auto shaderGroup = shaders.getShaderGroup(name);
-    auto shader = shaderGroup ? shaderGroup->getOrCreateShader(*this, {}) : gfx::ShaderProgramBasePtr{};
+    auto shader = shaderGroup ? shaderGroup->getOrCreateShader(*this, {}, variant) : gfx::ShaderProgramBasePtr{};
     return std::static_pointer_cast<gfx::ShaderProgramBase>(std::move(shader));
 }
 
@@ -673,7 +675,7 @@ void Context::prepareDraws() {
 
 bool Context::createClipProgram() {
     clipGroup = std::make_unique<ShaderGroup<shaders::BuiltIn::ClippingMaskProgram>>();
-    clipProgram = std::static_pointer_cast<ShaderProgram>(clipGroup->getOrCreateShader(*this, {}));
+    clipProgram = std::static_pointer_cast<ShaderProgram>(clipGroup->getOrCreateShader(*this, {}, gfx::ProjectionVariant::Mercator));
     if (!clipProgram) {
         backend.fail("the clip mask program can't be created");
         return false;

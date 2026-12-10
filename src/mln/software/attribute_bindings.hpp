@@ -32,7 +32,6 @@ const gfx::UniqueVertexBufferResource& sharedVertexBuffer(Pass& pass,
                                                           const gfx::BufferUsageType usage,
                                                           bool forceUpdate) {
     if (vec) {
-        const auto* rawBufPtr = vec->getRawData();
         const auto rawBufSize = vec->getRawCount() * vec->getRawSize();
 
         // If we already have a buffer...
@@ -41,8 +40,8 @@ const gfx::UniqueVertexBufferResource& sharedVertexBuffer(Pass& pass,
 
             // If it's changed, update it
             if (rawBufSize <= resource.getSizeInBytes()) {
-                if (forceUpdate || vec->isModifiedAfter(resource.getLastUpdated())) {
-                    pass.updateVertexBufferResource(resource, rawBufPtr, rawBufSize);
+                if ((forceUpdate && vec->hasRawData()) || vec->isModifiedAfter(resource.getLastUpdated())) {
+                    pass.updateVertexBufferResource(resource, vec->getRawData(), rawBufSize);
                     resource.setLastUpdated(vec->getLastModified());
                 }
                 return rawData->resource;
@@ -51,7 +50,8 @@ const gfx::UniqueVertexBufferResource& sharedVertexBuffer(Pass& pass,
         // Otherwise, create a new one
         if (rawBufSize > 0) {
             auto buffer_ = std::make_unique<VertexBuffer>();
-            buffer_->resource = pass.createVertexBufferResource(rawBufPtr, rawBufSize, usage, /*persistent=*/false);
+            buffer_->resource = pass.createVertexBufferResource(
+                vec->getRawData(), rawBufSize, usage, /*persistent=*/false);
             vec->setBuffer(std::move(buffer_));
             return static_cast<VertexBuffer*>(vec->getBuffer())->resource;
         }

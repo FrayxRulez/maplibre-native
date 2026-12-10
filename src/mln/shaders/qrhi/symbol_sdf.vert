@@ -34,6 +34,10 @@ layout(std140, binding = idSymbolDrawableUBO) uniform SymbolDrawableUBO {
     float opacity_t;
     float halo_width_t;
     float halo_blur_t;
+    int is_along_line;
+    int is_variable_anchor;
+    float pitched_scale;
+    vec2 translation;
 } drawable;
 
 layout(std140, binding = idSymbolTilePropsUBO) uniform SymbolTilePropsUBO {
@@ -98,7 +102,7 @@ float symbol_rotation(vec2 a_pos, vec4 projectedPoint) {
 void main() {
     vec4 pos_offset = unpack_short4(a_pos_offset);
     vec4 data = unpack_ushort4(a_data);
-    vec2 a_pos = pos_offset.xy;
+    vec2 a_pos = pos_offset.xy + drawable.translation;
 
     vec4 projectedPoint = drawable.tile_matrix * vec4(a_pos, 0.0, 1.0);
     float size = symbol_size(data.zw, projectedPoint.w);
@@ -109,8 +113,19 @@ void main() {
     float s = sin(angle);
     float c = cos(angle);
     vec2 rotated = vec2(c * offset.x + s * offset.y, -s * offset.x + c * offset.y);
-    vec4 projected_pos = drawable.label_plane_matrix * vec4(a_projected_pos.xy, 0.0, 1.0);
+    vec4 projected_pos;
+    if (drawable.is_along_line != 0 || drawable.is_variable_anchor != 0) {
+        projected_pos = vec4(a_projected_pos.xy, 0.0, 1.0);
+    } else if (drawable.pitch_with_map != 0) {
+        projected_pos = drawable.label_plane_matrix * vec4(a_projected_pos.xy + drawable.translation, 0.0, 1.0);
+    } else {
+        projected_pos = drawable.label_plane_matrix *
+                        (drawable.tile_matrix * vec4(a_projected_pos.xy + drawable.translation, 0.0, 1.0));
+    }
     vec4 position = drawable.coord_matrix * vec4(projected_pos.xy / projected_pos.w + rotated, 0.0, 1.0);
+    if (drawable.pitch_with_map != 0) {
+        position = drawable.tile_matrix * vec4(position.xy, 0.0, 1.0);
+    }
 
     vec2 fade_opacity = unpack_opacity(a_fade_opacity);
     float fade_change = fade_opacity.y > 0.5 ? paintParams.symbol_fade_change : -paintParams.symbol_fade_change;

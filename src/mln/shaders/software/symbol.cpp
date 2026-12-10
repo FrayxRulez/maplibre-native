@@ -47,6 +47,7 @@ struct SymbolConstants {
     Vec4 fill_color;
     Vec4 halo_color;
     Vec2 texsize;
+    Vec2 translation;
 
     float size_interp;
     float size;
@@ -72,6 +73,8 @@ struct SymbolConstants {
     bool is_size_zoom_constant;
     bool is_size_feature_constant;
     bool is_offset;
+    bool is_along_line;
+    bool is_variable_anchor;
     bool is_text;
     bool is_halo;
 };
@@ -90,6 +93,7 @@ const void* prepare(const ShaderInputs& inputs, void* storage) {
         .fill_color = toVec4(isText ? props.text_fill_color : props.icon_fill_color),
         .halo_color = toVec4(isText ? props.text_halo_color : props.icon_halo_color),
         .texsize = drawable.texsize,
+        .translation = drawable.translation,
         .size_interp = drawable.size_t,
         .size = drawable.size,
         .fill_color_t = drawable.fill_color_t,
@@ -111,6 +115,8 @@ const void* prepare(const ShaderInputs& inputs, void* storage) {
         .is_size_zoom_constant = drawable.is_size_zoom_constant != 0,
         .is_size_feature_constant = drawable.is_size_feature_constant != 0,
         .is_offset = drawable.is_offset != 0,
+        .is_along_line = drawable.is_along_line != 0,
+        .is_variable_anchor = drawable.is_variable_anchor != 0,
         .is_text = isText,
         .is_halo = tileProps.is_halo != 0,
     };
@@ -156,12 +162,21 @@ Vec4 symbol_position(const SymbolConstants& symbol, const Vec4& a_projected_pos,
     const float s = std::sin(angle);
     const float c = std::cos(angle);
     const Vec2 rotated{c * offset[0] + s * offset[1], -s * offset[0] + c * offset[1]};
-    const auto projected_pos = multiply(symbol.label_plane_matrix, {a_projected_pos[0], a_projected_pos[1], 0.0f, 1.0f});
-    return multiply(symbol.coord_matrix,
-                    {projected_pos[0] / projected_pos[3] + rotated[0],
-                     projected_pos[1] / projected_pos[3] + rotated[1],
-                     0.0f,
-                     1.0f});
+    Vec4 projected_pos{a_projected_pos[0], a_projected_pos[1], 0.0f, 1.0f};
+    if (!symbol.is_along_line && !symbol.is_variable_anchor) {
+        projected_pos[0] += symbol.translation[0];
+        projected_pos[1] += symbol.translation[1];
+        if (!symbol.pitch_with_map) {
+            projected_pos = multiply(symbol.matrix, projected_pos);
+        }
+        projected_pos = multiply(symbol.label_plane_matrix, projected_pos);
+    }
+    const auto position = multiply(symbol.coord_matrix,
+                                   {projected_pos[0] / projected_pos[3] + rotated[0],
+                                    projected_pos[1] / projected_pos[3] + rotated[1],
+                                    0.0f,
+                                    1.0f});
+    return symbol.pitch_with_map ? multiply(symbol.matrix, {position[0], position[1], 0.0f, 1.0f}) : position;
 }
 
 float symbol_fade_opacity(const SymbolConstants& symbol, float a_fade_opacity) {
@@ -198,10 +213,12 @@ void vertex(const ShaderInputs& inputs, const void* constants, std::size_t index
     const auto projected_pos = inputs.attribute(projectedPosIndex, index);
     const float fade_opacity = inputs.attribute(fadeOpacityIndex, index)[0];
 
-    const auto projectedPoint = multiply(symbol.matrix, {pos_offset[0], pos_offset[1], 0.0f, 1.0f});
+    const float x = pos_offset[0] + symbol.translation[0];
+    const float y = pos_offset[1] + symbol.translation[1];
+    const auto projectedPoint = multiply(symbol.matrix, {x, y, 0.0f, 1.0f});
     const float size = symbol_size(symbol, data[2], data[3], projectedPoint[3]);
     const float fontScale = symbol.is_text_prop ? size / 24.0f : size;
-    const float angle = -projected_pos[2] + symbol_rotation(symbol, pos_offset[0], pos_offset[1], projectedPoint);
+    const float angle = -projected_pos[2] + symbol_rotation(symbol, x, y, projectedPoint);
     const Vec2 offset{pos_offset[2] / 32.0f * fontScale + pixeloffset[0],
                       pos_offset[3] / 32.0f * fontScale + pixeloffset[1]};
 

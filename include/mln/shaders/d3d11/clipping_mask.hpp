@@ -38,7 +38,9 @@ struct ClipUBO {
     float pad2;
     float pad3;
 };
+#if !defined(PROJECTION_GLOBE)
 cbuffer Clip : CBUFFER(idClippingMaskUBO) { ClipUBO clip; };
+#endif
 
 struct VertexStage {
     int2 position : A0;
@@ -50,7 +52,11 @@ struct FragmentStage {
 
 FragmentStage vertexMain(VertexStage input) {
     FragmentStage output;
+#if defined(PROJECTION_GLOBE)
+    output.position = projectTileWithPoles(float2(input.position));
+#else
     output.position = mul(clip.mat, float4(float2(input.position), 0, 1));
+#endif
     return output;
 }
 

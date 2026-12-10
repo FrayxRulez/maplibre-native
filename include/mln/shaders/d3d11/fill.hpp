@@ -64,7 +64,7 @@ struct FragmentStage {
 
 FragmentStage vertexMain(VertexStage input) {
     FragmentStage output;
-    output.position = mul(drawable.mat, float4(float2(input.position), 0.0, 1.0));
+    output.position = projectTileWithPoles(float2(input.position));
 #if !defined(HAS_UNIFORM_u_color)
     output.color = unpack_mix_color(input.color, drawable.color_t);
 #endif
@@ -141,7 +141,7 @@ struct FragmentStage {
 
 FragmentStage vertexMain(VertexStage input) {
     FragmentStage output;
-    output.position = mul(drawable.mat, float4(float2(input.position), 0.0, 1.0));
+    output.position = projectTileWithPoles(float2(input.position));
 #if !defined(HAS_UNIFORM_u_outline_color)
     output.outline_color = unpack_mix_color(input.outline_color, drawable.outline_color_t);
 #endif
@@ -264,7 +264,7 @@ FragmentStage fill_pattern_vertex(VertexStage input) {
     const float2 pos = float2(input.position);
 
     FragmentStage output;
-    output.position = mul(drawable.mat, float4(pos, 0, 1));
+    output.position = projectTileWithPoles(pos);
     output.pos_a = get_pattern_pos(drawable.pixel_coord_upper, drawable.pixel_coord_lower,
                                    props.from_scale * display_size_a, drawable.tile_ratio, pos);
     output.pos_b = get_pattern_pos(drawable.pixel_coord_upper, drawable.pixel_coord_lower,

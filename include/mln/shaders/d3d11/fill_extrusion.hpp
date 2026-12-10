@@ -106,7 +106,7 @@ FragmentStage vertexMain(VertexStage input) {
     const float top = float(input.decimals_ed.x & 1);
     const float2 decimals = unpack_float(float(input.decimals_ed.x >> 1)) / 128.0;
 
-    output.position = mul(drawable.mat, float4(float2(input.position) + decimals, top > 0.0 ? height : base, 1.0));
+    output.position = projectTileFor3D(float2(input.position) + decimals, top > 0.0 ? height : base);
     // The projection's near plane is at -w, where Direct3D clips at 0: without this, what stands between the two, up to
     // a fifth of the way from the camera to the center of the map, is cut away.
     output.position.z = (output.position.z + output.position.w) * 0.5;

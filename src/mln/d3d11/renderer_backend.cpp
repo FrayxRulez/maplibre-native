@@ -7,8 +7,12 @@
 #include <mln/shaders/d3d11/clipping_mask.hpp>
 #include <mln/shaders/d3d11/fill.hpp>
 #include <mln/shaders/d3d11/fill_extrusion.hpp>
+#include <mln/shaders/d3d11/globe_depth.hpp>
+#include <mln/shaders/d3d11/hillshade.hpp>
+#include <mln/shaders/d3d11/hillshade_prepare.hpp>
 #include <mln/shaders/d3d11/line.hpp>
 #include <mln/shaders/d3d11/shader_group.hpp>
+#include <mln/shaders/d3d11/sky.hpp>
 #include <mln/shaders/d3d11/symbol.hpp>
 #include <mln/util/logging.hpp>
 
@@ -144,8 +148,13 @@ void RendererBackend::initShaders(gfx::ShaderRegistry& shaders, const ProgramPar
                   shaders::BuiltIn::FillPatternShader,
                   shaders::BuiltIn::FillOutlinePatternShader,
                   shaders::BuiltIn::FillExtrusionShader,
+                  shaders::BuiltIn::GlobeDepthShader,
+                  shaders::BuiltIn::HillshadeShader,
+                  shaders::BuiltIn::HillshadePrepareShader,
                   shaders::BuiltIn::LineShader,
                   shaders::BuiltIn::LineSDFShader,
+                  shaders::BuiltIn::SkyShader,
+                  shaders::BuiltIn::AtmosphereShader,
                   shaders::BuiltIn::SymbolIconShader,
                   shaders::BuiltIn::SymbolSDFShader,
                   shaders::BuiltIn::SymbolTextAndIconShader>(shaders, programParameters);

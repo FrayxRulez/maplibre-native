@@ -33,10 +33,14 @@ list(APPEND
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/common.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill_extrusion.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/globe_depth.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/hillshade.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/hillshade_prepare.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/line.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/precompiled_shaders.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/shader_group.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/shader_program.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/sky.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/symbol.hpp
 )
 list(APPEND

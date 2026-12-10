@@ -310,6 +310,10 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
     const auto qrhiContext = dynamic_cast<qrhi::Context*>(&context);
 #endif // MLN_RENDER_BACKEND_QRHI
 
+#if MLN_RENDER_BACKEND_D3D11
+    const bool globe = state.isGlobeRendering();
+    std::vector<gfx::GlobeClipMask> globeMasks;
+#endif
     // Assign a stencil ID and build a UBO for each tile in the set
     std::vector<shaders::ClipUBO> tileUBOs;
     for (const auto& tileRef : *renderTiles) {
@@ -332,6 +336,15 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         }
 #endif // MLN_RENDER_BACKEND_QRHI
 
+#if MLN_RENDER_BACKEND_D3D11
+        if (globe) {
+            globeMasks.push_back({.projection = LayerTweaker::toProjectionUBO(projectionDataForTile(tileID)),
+                                  .stencilRef = static_cast<uint32_t>(stencilID),
+                                  .tile = tileID.canonical});
+            continue;
+        }
+#endif
+
         if (tileUBOs.empty()) {
             tileUBOs.reserve(count);
         }
@@ -353,6 +366,14 @@ bool PaintParameters::renderTileClippingMasks(const RenderTiles& renderTiles) {
         qrhiContext->renderingStats().stencilUpdates++;
     }
 #endif // MLN_RENDER_BACKEND_QRHI
+
+#if MLN_RENDER_BACKEND_D3D11
+    if (!globeMasks.empty()) {
+        auto& d3dContext = static_cast<d3d11::Context&>(context);
+        d3dContext.renderGlobeTileClippingMasks(*renderPass, staticData, globeMasks);
+        d3dContext.renderingStats().stencilUpdates++;
+    }
+#endif
 
     if (!tileUBOs.empty()) {
 #if !defined(NDEBUG)

@@ -36,6 +36,13 @@ struct SymbolDrawableUBO {
     float opacity_t;
     float halo_width_t;
     float halo_blur_t;
+
+    int is_along_line;
+    int is_variable_anchor;
+    float pitched_scale;
+    float2 translation;
+    float pad1;
+    float pad2;
 };
 cbuffer SymbolDrawable : CBUFFER(idSymbolDrawableUBO) { SymbolDrawableUBO drawable; };
 
@@ -94,19 +101,56 @@ float symbol_rotation(const float2 a_pos, const float4 projectedPoint) {
     }
     // Point labels with map rotation alignment are horizontal in tile units: project a short horizontal line
     // from tile space and measure its angle.
-    const float4 offsetProjectedPoint = mul(drawable.mat, float4(a_pos + float2(1, 0), 0, 1));
+    const float4 offsetProjectedPoint = projectTileWithElevation(a_pos + float2(1, 0), 0.0);
     const float2 a = projectedPoint.xy / projectedPoint.w;
     const float2 b = offsetProjectedPoint.xy / offsetProjectedPoint.w;
     return atan2((b.y - a.y) / paintParams.aspect_ratio, b.x - a.x);
 }
 
-float4 symbol_position(const float3 a_projected_pos, const float angle, const float2 offset) {
+// Labels laid out on the screen keep clip Z 0, out of the horizon plane's reach, so the ones behind the planet are
+// hidden here.
+bool symbol_hidden(const float4 projectedPoint) {
+#if defined(PROJECTION_GLOBE)
+    return !drawable.pitch_with_map && projectedPoint.z > projectedPoint.w;
+#else
+    return false;
+#endif
+}
+
+float4 symbol_position(const float3 a_projected_pos, const float angle, const float2 offset, const float4 projectedPoint) {
+    if (symbol_hidden(projectedPoint)) {
+        return float4(-2.0, -2.0, -2.0, 1.0);
+    }
+
     // GLSL's mat2(c, -s, s, c) fills columns and HLSL's float2x2 fills rows, so the product is written out.
     const float s = sin(angle);
     const float c = cos(angle);
     const float2 rotated = float2(c * offset.x + s * offset.y, -s * offset.x + c * offset.y);
-    const float4 projected_pos = mul(drawable.label_plane_matrix, float4(a_projected_pos.xy, 0.0, 1.0));
-    return mul(drawable.coord_matrix, float4(projected_pos.xy / projected_pos.w + rotated, 0.0, 1.0));
+    float4 projected_pos;
+    if (drawable.is_along_line || drawable.is_variable_anchor) {
+        projected_pos = float4(a_projected_pos.xy, 0.0, 1.0);
+    } else if (drawable.pitch_with_map) {
+        projected_pos = mul(drawable.label_plane_matrix, float4(a_projected_pos.xy + drawable.translation, 0.0, 1.0));
+    } else {
+        projected_pos = mul(drawable.label_plane_matrix,
+                            projectTileWithElevation(a_projected_pos.xy + drawable.translation, 0.0));
+    }
+    const float2 anchor = projected_pos.xy / projected_pos.w;
+    const float z = drawable.pitch_with_map ? projected_pos.z / projected_pos.w : 0.0;
+
+    float scaling = 1.0;
+#if defined(PROJECTION_GLOBE)
+    if (drawable.pitch_with_map) {
+        const float tile_y = mul(drawable.coord_matrix, float4(anchor, z, 1.0)).y;
+        scaling = lerp(1.0, drawable.pitched_scale / circumferenceRatioAtTileY(tile_y), projection.transition);
+    }
+#endif
+
+    float4 position = mul(drawable.coord_matrix, float4(anchor + rotated * scaling, z, 1.0));
+    if (drawable.pitch_with_map) {
+        position = projectTileWithElevation(position.xy, position.z);
+    }
+    return position;
 }
 
 float symbol_fade_opacity(const float a_fade_opacity) {
@@ -178,21 +222,21 @@ Texture2D image : register(t0);
 SamplerState image_sampler : register(s0);
 
 FragmentStage vertexMain(VertexStage input) {
-    const float2 a_pos = float2(input.pos_offset.xy);
+    const float2 a_pos = float2(input.pos_offset.xy) + drawable.translation;
     const float2 a_offset = float2(input.pos_offset.zw);
     const float2 a_tex = float2(input.data.xy);
     const float2 a_size = float2(input.data.zw);
     const float2 a_pxoffset = float2(input.pixeloffset.xy);
     const float2 a_minFontScale = float2(input.pixeloffset.zw) / 256.0;
 
-    const float4 projectedPoint = mul(drawable.mat, float4(a_pos, 0, 1));
+    const float4 projectedPoint = projectTileWithElevation(a_pos, 0.0);
     const float size = symbol_size(a_size, projectedPoint.w);
     const float fontScale = drawable.is_text_prop ? size / 24.0 : size;
     const float angle = -input.projected_pos[2] + symbol_rotation(a_pos, projectedPoint);
     const float2 offset = a_offset / 32.0 * max(a_minFontScale, fontScale) + a_pxoffset / 16.0;
 
     FragmentStage output;
-    output.position = symbol_position(input.projected_pos, angle, offset);
+    output.position = symbol_position(input.projected_pos, angle, offset, projectedPoint);
     output.tex = a_tex / drawable.texsize;
     output.fade_opacity = symbol_fade_opacity(input.fade_opacity);
 #if !defined(HAS_UNIFORM_u_opacity)
@@ -287,19 +331,19 @@ Texture2D image : register(t0);
 SamplerState image_sampler : register(s0);
 
 FragmentStage vertexMain(VertexStage input) {
-    const float2 a_pos = float2(input.pos_offset.xy);
+    const float2 a_pos = float2(input.pos_offset.xy) + drawable.translation;
     const float2 a_offset = float2(input.pos_offset.zw);
     const float2 a_tex = float2(input.data.xy);
     const float2 a_size = float2(input.data.zw);
     const float2 a_pxoffset = float2(input.pixeloffset.xy);
 
-    const float4 projectedPoint = mul(drawable.mat, float4(a_pos, 0, 1));
+    const float4 projectedPoint = projectTileWithElevation(a_pos, 0.0);
     const float size = symbol_size(a_size, projectedPoint.w);
     const float fontScale = drawable.is_text_prop ? size / 24.0 : size;
     const float angle = -input.projected_pos[2] + symbol_rotation(a_pos, projectedPoint);
 
     FragmentStage output;
-    output.position = symbol_position(input.projected_pos, angle, a_offset / 32.0 * fontScale + a_pxoffset);
+    output.position = symbol_position(input.projected_pos, angle, a_offset / 32.0 * fontScale + a_pxoffset, projectedPoint);
     output.tex = a_tex / drawable.texsize;
     output.data = float3(output.position.w, size, symbol_fade_opacity(input.fade_opacity));
 #if !defined(HAS_UNIFORM_u_opacity)
@@ -437,19 +481,19 @@ Texture2D icon_image : register(t1);
 SamplerState icon_sampler : register(s1);
 
 FragmentStage vertexMain(VertexStage input) {
-    const float2 a_pos = float2(input.pos_offset.xy);
+    const float2 a_pos = float2(input.pos_offset.xy) + drawable.translation;
     const float2 a_offset = float2(input.pos_offset.zw);
     const float2 a_tex = float2(input.data.xy);
     const float2 a_size = float2(input.data.zw);
     const float a_size_min = floor(a_size[0] * 0.5);
 
-    const float4 projectedPoint = mul(drawable.mat, float4(a_pos, 0, 1));
+    const float4 projectedPoint = projectTileWithElevation(a_pos, 0.0);
     const float size = symbol_size(a_size, projectedPoint.w);
     const float fontScale = size / 24.0;
     const float angle = -input.projected_pos[2] + symbol_rotation(a_pos, projectedPoint);
 
     FragmentStage output;
-    output.position = symbol_position(input.projected_pos, angle, a_offset / 32.0 * fontScale);
+    output.position = symbol_position(input.projected_pos, angle, a_offset / 32.0 * fontScale, projectedPoint);
     output.tex = a_tex / drawable.texsize;
     output.tex_icon = a_tex / drawable.texsize_icon;
     output.data = float3(output.position.w, size, symbol_fade_opacity(input.fade_opacity));

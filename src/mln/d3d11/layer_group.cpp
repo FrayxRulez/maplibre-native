@@ -38,16 +38,14 @@ void TileLayerGroup::render(RenderOrchestrator&, PaintParameters& parameters) {
     bool stencil3d = false;
     gfx::StencilMode stencilMode3d;
 
-    if (stencilTiles && !stencilTiles->empty()) {
-        visitDrawables([&](const gfx::Drawable& drawable) {
-            if (drawable.getEnabled() && drawable.getIs3D() && drawable.hasRenderPass(parameters.pass)) {
-                features3d = true;
-                if (drawable.getEnableStencil()) {
-                    stencil3d = true;
-                }
+    visitDrawables([&](const gfx::Drawable& drawable) {
+        if (drawable.getEnabled() && drawable.getIs3D() && drawable.hasRenderPass(parameters.pass)) {
+            features3d = true;
+            if (drawable.getEnableStencil()) {
+                stencil3d = true;
             }
-        });
-    }
+        }
+    });
 
     if (features3d) {
         if (stencil3d) {
@@ -74,7 +72,7 @@ void TileLayerGroup::render(RenderOrchestrator&, PaintParameters& parameters) {
 
         // 2D drawables set their own depth-stencil state in `draw`.
         if (features3d) {
-            const auto depthMode = drawable.getEnableDepth() ? parameters.depthModeFor3D()
+            const auto depthMode = drawable.getEnableDepth() ? parameters.depthModeFor3D(drawable.getDepthType())
                                                              : gfx::DepthMode::disabled();
             const auto stencilMode = drawable.getEnableStencil() ? stencilMode3d : gfx::StencilMode::disabled();
             renderPass.setDepthStencilState(context.getDepthStencilState(depthMode, stencilMode),
@@ -104,6 +102,7 @@ void LayerGroup::render(RenderOrchestrator&, PaintParameters& parameters) {
         return;
     }
 
+    auto& context = static_cast<Context&>(parameters.context);
     auto& renderPass = static_cast<RenderPass&>(*parameters.renderPass);
 
     bool bindUBOs = false;
@@ -119,6 +118,13 @@ void LayerGroup::render(RenderOrchestrator&, PaintParameters& parameters) {
 
         for (const auto& tweaker : drawable.getTweakers()) {
             tweaker->execute(drawable, parameters);
+        }
+
+        // 2D drawables set their own depth-stencil state in `draw`.
+        if (drawable.getIs3D()) {
+            const auto depthMode = drawable.getEnableDepth() ? parameters.depthModeFor3D(drawable.getDepthType())
+                                                             : gfx::DepthMode::disabled();
+            renderPass.setDepthStencilState(context.getDepthStencilState(depthMode, gfx::StencilMode::disabled()), 0);
         }
 
         drawable.draw(parameters);

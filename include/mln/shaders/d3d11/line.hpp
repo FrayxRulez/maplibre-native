@@ -27,6 +27,7 @@ struct LineVertex {
     float2 width2;
     float2 normal;
     float gamma_scale;
+    float tile_x;
 };
 
 LineVertex line_vertex(const int2 pos_normal, const uint4 data, const float4x4 mat, const float ratio,
@@ -65,14 +66,23 @@ LineVertex line_vertex(const int2 pos_normal, const uint4 data, const float4x4 m
     const float2 v = offset * a_extrude * LINE_NORMAL_SCALE * v_normal.y;
     const float2 offset2 = float2(v.x * t - v.y * u, v.x * u + v.y * t);
 
+    LineVertex result;
+#if defined(PROJECTION_GLOBE)
+    const float thickness = projectLineThickness(pos.y);
+    const float2 extruded = pos + (offset2 + dist) / ratio * thickness;
+    const float4 position = projectTile(extruded);
+    const float4 projected_extrude = position - projectTile(pos + offset2 / ratio * thickness);
+    result.tile_x = antimeridianClipX(extruded);
+#else
     const float4 projected_extrude = mul(mat, float4(dist / ratio, 0.0, 0.0));
     const float4 position = mul(mat, float4(pos + offset2 / ratio, 0.0, 1.0)) + projected_extrude;
+    result.tile_x = 0.0;
+#endif
 
     // calculate how much the perspective view squishes or stretches the extrude
     const float extrude_length_without_perspective = length(dist);
     const float extrude_length_with_perspective = length(projected_extrude.xy / position.w * paintParams.units_to_pixels);
 
-    LineVertex result;
     result.position = position;
     result.width2 = float2(outset, inset);
     result.normal = v_normal;
@@ -150,6 +160,9 @@ struct FragmentStage {
     float2 width2 : TEXCOORD0;
     float2 normal : TEXCOORD1;
     float gamma_scale : TEXCOORD2;
+#if defined(PROJECTION_GLOBE)
+    float tile_x : TEXCOORD8;
+#endif
 #if !defined(HAS_UNIFORM_u_color)
     float4 color : COLOR0;
 #endif
@@ -185,6 +198,9 @@ FragmentStage vertexMain(VertexStage input) {
     output.width2 = lv.width2;
     output.normal = lv.normal;
     output.gamma_scale = lv.gamma_scale;
+#if defined(PROJECTION_GLOBE)
+    output.tile_x = lv.tile_x;
+#endif
 #if !defined(HAS_UNIFORM_u_color)
     output.color = unpack_mix_color(input.color, drawable.color_t);
 #endif
@@ -198,6 +214,11 @@ FragmentStage vertexMain(VertexStage input) {
 }
 
 float4 fragmentMain(FragmentStage input) : SV_Target {
+#if defined(PROJECTION_GLOBE)
+    if (input.tile_x < 0.0 || input.tile_x >= 8192.0) {
+        discard;
+    }
+#endif
 #if defined(OVERDRAW_INSPECTOR)
     return float4(1, 1, 1, 1);
 #endif
@@ -305,6 +326,9 @@ struct FragmentStage {
     float2 width2 : TEXCOORD0;
     float2 normal : TEXCOORD1;
     float gamma_scale : TEXCOORD2;
+#if defined(PROJECTION_GLOBE)
+    float tile_x : TEXCOORD8;
+#endif
     float2 tex_a : TEXCOORD3;
     float2 tex_b : TEXCOORD4;
 #if !defined(HAS_UNIFORM_u_color)
@@ -354,6 +378,9 @@ FragmentStage vertexMain(VertexStage input) {
     output.width2 = lv.width2;
     output.normal = lv.normal;
     output.gamma_scale = lv.gamma_scale;
+#if defined(PROJECTION_GLOBE)
+    output.tile_x = lv.tile_x;
+#endif
     output.tex_a = float2(a_linesofar * drawable.patternscale_a.x / floorwidth, lv.normal.y * drawable.patternscale_a.y + drawable.tex_y_a);
     output.tex_b = float2(a_linesofar * drawable.patternscale_b.x / floorwidth, lv.normal.y * drawable.patternscale_b.y + drawable.tex_y_b);
 #if !defined(HAS_UNIFORM_u_color)
@@ -372,6 +399,11 @@ FragmentStage vertexMain(VertexStage input) {
 }
 
 float4 fragmentMain(FragmentStage input) : SV_Target {
+#if defined(PROJECTION_GLOBE)
+    if (input.tile_x < 0.0 || input.tile_x >= 8192.0) {
+        discard;
+    }
+#endif
 #if defined(OVERDRAW_INSPECTOR)
     return float4(1, 1, 1, 1);
 #endif

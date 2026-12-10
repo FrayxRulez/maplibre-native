@@ -19,7 +19,7 @@ struct CircleDrawableUBO {
     float stroke_color_t;
     float stroke_width_t;
     float stroke_opacity_t;
-    float pad1;
+    float globe_extrude_scale;
     float pad2;
     float pad3;
 };
@@ -135,20 +135,37 @@ FragmentStage vertexMain(VertexStage input) {
 
     if (props.pitch_with_map) {
         float2 corner_position = circle_center;
+#if defined(PROJECTION_GLOBE)
+        const float3 center_vector = projectToSphere(circle_center + projection.translate, 0.0);
+        float angle_scale = drawable.globe_extrude_scale * (radius + stroke_width);
+#endif
         if (props.scale_with_map) {
             corner_position += scaled_extrude * (radius + stroke_width);
         } else {
             // Pitching the circle with the map effectively scales it with the map
             // To counteract the effect for pitch-scale: viewport, we rescale the
             // whole circle based on the pitch scaling effect at its central point
-            const float4 projected_center = mul(drawable.mat, float4(circle_center, 0.0, 1.0));
+            const float4 projected_center = projectTile(circle_center);
+#if defined(PROJECTION_GLOBE)
+            angle_scale *= projected_center.w / paintParams.camera_to_center_distance;
+#endif
             corner_position += scaled_extrude * (radius + stroke_width) *
                                (projected_center.w / paintParams.camera_to_center_distance);
         }
 
-        output.position = mul(drawable.mat, float4(corner_position, 0.0, 1.0));
+#if defined(PROJECTION_GLOBE)
+        output.position = interpolateProjection(
+            corner_position, globeRotateVector(center_vector, extrude * angle_scale), 0.0);
+#else
+        output.position = projectTile(corner_position);
+#endif
     } else {
-        output.position = mul(drawable.mat, float4(circle_center, 0.0, 1.0));
+        output.position = projectTile(circle_center);
+#if defined(PROJECTION_GLOBE)
+        if (output.position.z > output.position.w) {
+            output.position.xy = 10000.0 * output.position.w;
+        }
+#endif
 
         const float factor = props.scale_with_map ? paintParams.camera_to_center_distance : output.position.w;
         output.position.xy += scaled_extrude * (radius + stroke_width) * factor;

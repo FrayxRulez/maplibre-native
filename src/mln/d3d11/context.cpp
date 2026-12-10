@@ -14,6 +14,7 @@
 #include <mln/gfx/shader_registry.hpp>
 #include <mln/renderer/render_static_data.hpp>
 #include <mln/renderer/render_target.hpp>
+#include <mln/renderer/globe_tile_mesh.hpp>
 #include <mln/shaders/d3d11/clipping_mask.hpp>
 #include <mln/shaders/d3d11/precompiled_shaders.hpp>
 #include <mln/shaders/d3d11/shader_program.hpp>
@@ -21,6 +22,7 @@
 #include <mln/util/hash.hpp>
 #include <mln/util/logging.hpp>
 #include <mln/util/monotonic_timer.hpp>
+#include <mln/util/subdivision_granularity.hpp>
 #include <mln/util/thread_pool.hpp>
 
 #include <d3dcompiler.h>
@@ -432,9 +434,11 @@ gfx::UniqueUniformBufferArray Context::createLayerUniformBufferArray() {
     return std::make_unique<UniformBufferArray>();
 }
 
-gfx::ShaderProgramBasePtr Context::getGenericShader(gfx::ShaderRegistry& shaders, const std::string& name) {
+gfx::ShaderProgramBasePtr Context::getGenericShader(gfx::ShaderRegistry& shaders,
+                                                    const std::string& name,
+                                                    gfx::ProjectionVariant variant) {
     const auto shaderGroup = shaders.getShaderGroup(name);
-    auto shader = shaderGroup ? shaderGroup->getOrCreateShader(*this, {}) : gfx::ShaderProgramBasePtr{};
+    auto shader = shaderGroup ? shaderGroup->getOrCreateShader(*this, {}, variant) : gfx::ShaderProgramBasePtr{};
     return std::static_pointer_cast<gfx::ShaderProgramBase>(std::move(shader));
 }
 
@@ -682,7 +686,8 @@ bool Context::renderTileClippingMasks(gfx::RenderPass& renderPass,
                                       const std::vector<shaders::ClipUBO>& tileUBOs) {
     if (!clipMaskShader) {
         if (const auto group = staticData.shaders->getShaderGroup("ClippingMaskProgram")) {
-            clipMaskShader = std::static_pointer_cast<gfx::ShaderProgramBase>(group->getOrCreateShader(*this, {}));
+            clipMaskShader = std::static_pointer_cast<gfx::ShaderProgramBase>(
+                group->getOrCreateShader(*this, {}, gfx::ProjectionVariant::Mercator));
         }
     }
     if (!clipMaskShader) {
@@ -729,6 +734,81 @@ bool Context::renderTileClippingMasks(gfx::RenderPass& renderPass,
 
     stats.numDrawCalls += static_cast<int>(tileUBOs.size());
     stats.totalDrawCalls += static_cast<int>(tileUBOs.size());
+    return true;
+}
+
+bool Context::renderGlobeTileClippingMasks(gfx::RenderPass& renderPass,
+                                           RenderStaticData& staticData,
+                                           const std::vector<gfx::GlobeClipMask>& masks) {
+    if (!globeClipMaskShader) {
+        globeClipMaskShader = getGenericShader(
+            *staticData.shaders, "ClippingMaskProgram", gfx::ProjectionVariant::Globe);
+    }
+    if (!globeClipMaskShader) {
+        return false;
+    }
+
+    const auto& shader = static_cast<const ShaderProgram&>(*globeClipMaskShader);
+    auto& d3dRenderPass = static_cast<RenderPass&>(renderPass);
+
+    static constexpr D3D11_INPUT_ELEMENT_DESC element{
+        "A", 0, DXGI_FORMAT_R16G16_SINT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0};
+    auto* inputLayout = shader.getInputLayout(getDevice(), util::hash(DXGI_FORMAT_R16G16_SINT), &element, 1);
+    if (!inputLayout) {
+        return false;
+    }
+
+    if (!globeClipMaskUniformBuffer) {
+        globeClipMaskUniformBuffer.emplace(
+            createBuffer(nullptr, sizeof(shaders::ProjectionUBO), D3D11_BIND_CONSTANT_BUFFER, /*dynamic=*/true));
+    }
+
+    d3dRenderPass.setShaders(shader.getVertexShader(), shader.getPixelShader());
+    d3dRenderPass.setInputLayout(inputLayout);
+    d3dRenderPass.setPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    d3dRenderPass.setBlendState(getBlendState(gfx::ColorMode::disabled()));
+    // The far side of a limb tile projects inside the disc: culled, or it overwrites the tile in front.
+    d3dRenderPass.setRasterizerState(getRasterizerState(gfx::CullFaceMode::backCCW()));
+    d3dRenderPass.setScissorRect(0, 0, 0, 0);
+    d3dRenderPass.setDepthRange(clipMaskDepthMode.range);
+    d3dRenderPass.setConstantBuffer(shaders::idProjectionUBO, globeClipMaskUniformBuffer->get(), true, false);
+
+    auto* depthStencilState = getDepthStencilState(clipMaskDepthMode, clipMaskStencilMode);
+    auto* deviceContext = getDeviceContext();
+    // Each mask is drawn with a border first, then exactly: where a tile meets finer ones, its coarser edge leaves a
+    // sliver between the masks that only a neighbor's border covers.
+    for (const bool borders : {true, false}) {
+        for (const auto& mask : masks) {
+            const auto& tile = mask.tile;
+            const auto key = std::make_tuple(tile.z, tile.y == 0, tile.y == (1u << tile.z) - 1, borders);
+            auto it = globeClipMeshes.find(key);
+            if (it == globeClipMeshes.end()) {
+                const auto mesh = rawGlobeTileMesh(tile, borders, SubdivisionGranularitySetting::globe().stencil);
+                it = globeClipMeshes
+                         .emplace(key,
+                                  GlobeClipMesh{createBuffer(mesh.vertices.data(),
+                                                             mesh.vertices.size(),
+                                                             D3D11_BIND_VERTEX_BUFFER,
+                                                             false),
+                                                createBuffer(mesh.indices.data(),
+                                                             mesh.indices.size() * sizeof(uint16_t),
+                                                             D3D11_BIND_INDEX_BUFFER,
+                                                             false),
+                                                static_cast<UINT>(mesh.indices.size())})
+                         .first;
+            }
+            const auto& mesh = it->second;
+
+            globeClipMaskUniformBuffer->update(&mask.projection, sizeof(mask.projection), 0);
+            d3dRenderPass.setVertexBuffer(0, mesh.vertices.get(), sizeof(int16_t) * 2);
+            d3dRenderPass.setIndexBuffer(mesh.indices.get());
+            d3dRenderPass.setDepthStencilState(depthStencilState, mask.stencilRef);
+            deviceContext->DrawIndexed(mesh.indexCount, 0, 0);
+        }
+    }
+
+    stats.numDrawCalls += static_cast<int>(masks.size() * 2);
+    stats.totalDrawCalls += static_cast<int>(masks.size() * 2);
     return true;
 }
 

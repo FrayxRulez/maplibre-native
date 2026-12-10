@@ -6,14 +6,17 @@
 #include <mln/gfx/color_mode.hpp>
 #include <mln/gfx/context.hpp>
 #include <mln/gfx/depth_mode.hpp>
+#include <mln/gfx/globe_clip_mask.hpp>
 #include <mln/gfx/stencil_mode.hpp>
 #include <mln/gfx/texture2d.hpp>
 #include <mln/util/containers.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace mln {
@@ -69,7 +72,9 @@ public:
                                               bool persistent = false,
                                               bool ssbo = false) override;
     gfx::UniqueUniformBufferArray createLayerUniformBufferArray() override;
-    gfx::ShaderProgramBasePtr getGenericShader(gfx::ShaderRegistry&, const std::string& name) override;
+    gfx::ShaderProgramBasePtr getGenericShader(gfx::ShaderRegistry&,
+                                               const std::string& name,
+                                               gfx::ProjectionVariant) override;
     TileLayerGroupPtr createTileLayerGroup(int32_t layerIndex, std::size_t initialCapacity, std::string name) override;
     LayerGroupPtr createLayerGroup(int32_t layerIndex, std::size_t initialCapacity, std::string name) override;
     gfx::Texture2DPtr createTexture2D() override;
@@ -78,6 +83,7 @@ public:
 
     void resetState(gfx::DepthMode depthMode, gfx::ColorMode colorMode) override;
     void setDirtyState() override;
+    void releaseGlobeClipMasks() override { globeClipMeshes.clear(); }
 
     std::unique_ptr<gfx::OffscreenTexture> createOffscreenTexture(Size, gfx::TextureChannelDataType, bool, bool);
     std::unique_ptr<gfx::OffscreenTexture> createOffscreenTexture(Size, gfx::TextureChannelDataType) override;
@@ -117,6 +123,7 @@ public:
     const BufferResource& getZeroVertexBuffer();
 
     bool renderTileClippingMasks(gfx::RenderPass&, RenderStaticData&, const std::vector<shaders::ClipUBO>&);
+    bool renderGlobeTileClippingMasks(gfx::RenderPass&, RenderStaticData&, const std::vector<gfx::GlobeClipMask>&);
 
 private:
     RendererBackend& backend;
@@ -127,6 +134,16 @@ private:
 
     gfx::ShaderProgramBasePtr clipMaskShader;
     std::optional<BufferResource> clipMaskUniformBuffer;
+
+    struct GlobeClipMesh {
+        BufferResource vertices;
+        BufferResource indices;
+        UINT indexCount;
+    };
+    gfx::ShaderProgramBasePtr globeClipMaskShader;
+    std::optional<BufferResource> globeClipMaskUniformBuffer;
+    /// One mesh per zoom, pole row and border; the projection block is uploaded per tile.
+    std::map<std::tuple<uint8_t, bool, bool, bool>, GlobeClipMesh> globeClipMeshes;
 
     mln::unordered_map<std::size_t, ComPtr<ID3D11BlendState>> blendStates;
     mln::unordered_map<std::size_t, ComPtr<ID3D11DepthStencilState>> depthStencilStates;

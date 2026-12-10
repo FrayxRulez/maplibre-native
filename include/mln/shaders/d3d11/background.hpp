@@ -45,7 +45,7 @@ struct FragmentStage {
 
 FragmentStage vertexMain(VertexStage input) {
     FragmentStage output;
-    output.position = mul(drawable.mat, float4(float2(input.position), 0, 1));
+    output.position = projectTileWithPoles(float2(input.position));
     return output;
 }
 

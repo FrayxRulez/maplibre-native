@@ -1,5 +1,5 @@
 // Renders one view to a PNG through the pack source, the way the control reads a release, without a window.
-// mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing]]]
+// mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing [space]]]]
 
 #include "local_release.hpp"
 #include "release_source.hpp"
@@ -14,6 +14,7 @@
 #include <mln/util/image.hpp>
 #include <mln/util/run_loop.hpp>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -32,7 +33,7 @@ struct Observer : mln::MapObserver {
 
 int main(int argc, char* argv[]) {
     if (argc < 7) {
-        std::fprintf(stderr, "mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing]]]\n");
+        std::fprintf(stderr, "mbgl-telegram-render release_dir style.json lon lat zoom out.png [delay_ms [pitch [bearing [space]]]]\n");
         return 2;
     }
     try {
@@ -76,7 +77,18 @@ int main(int argc, char* argv[]) {
                        .withZoom(std::atof(argv[5]))
                        .withPitch(argc > 8 ? std::atof(argv[8]) : 0.0)
                        .withBearing(argc > 9 ? std::atof(argv[9]) : 0.0));
-        std::ofstream(argv[6], std::ios::binary) << mln::encodePNG(frontend.render(map).image);
+        auto image = frontend.render(map).image;
+        // The map is transparent around the globe, where its glow only adds light: put it over a color, as the app does.
+        const auto space = std::strtoul(argc > 10 ? argv[10] : "000000", nullptr, 16);
+        for (size_t i = 0; i < image.bytes(); i += 4) {
+            const int through = 255 - image.data[i + 3];
+            for (int c = 0; c < 3; ++c) {
+                const int behind = static_cast<int>(space >> (16 - 8 * c) & 0xFF);
+                image.data[i + c] = static_cast<uint8_t>(std::min(255, image.data[i + c] + behind * through / 255));
+            }
+            image.data[i + 3] = 255;
+        }
+        std::ofstream(argv[6], std::ios::binary) << mln::encodePNG(image);
         return 0;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "%s\n", error.what());

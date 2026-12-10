@@ -44,12 +44,16 @@ messages.getMapPacks#e05bab8a version:int roots:Vector<long> = Vector<Document>;
 | `glyphs.zip` | by range | `glyphs/<fontstack>/<start>-<end>.pbf`, each entry deflated on its own; about 43 MB, no zip64 |
 | a pack | by range | a PMTiles v3 archive of vector tiles, gzip-compressed, named by its root |
 
+The relief is in packs too, of WebP tiles that hold heights in the terrarium encoding, down to zoom
+8. Their roots are offset by `zoomStart(15)`, past every tile of the map, which sets them apart from
+the map's in `index.bin` and in the names of the packs; inside a pack the ids are the plain ones.
+
 A pack's root is a PMTiles tile id: `zoomStart(z) + d`, where `zoomStart(z) = (4^z - 1) / 3` and `d`
 is the tile's Hilbert index at zoom `z`. A tile lives in the pack of the nearest of itself and its
 ancestors that is a root. A parent's `d` is its child's `d >> 2`. `MapRelease::find` does this
 walk.
 
-The style's source is `packs://{z}/{x}/{y}` and its glyphs are `glyphs://{fontstack}/{range}.pbf`.
+The style's sources are `packs://{z}/{x}/{y}` and, for the relief, `packs://relief/{z}/{x}/{y}`, and its glyphs are `glyphs://{fontstack}/{range}.pbf`.
 MapLibre percent-encodes the fontstack, and the reader decodes it. The style has no sprite.
 
 ## Using the reader

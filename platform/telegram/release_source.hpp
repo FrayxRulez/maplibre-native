@@ -35,8 +35,9 @@ public:
     /// Throws std::runtime_error for an index it cannot read.
     MapRelease(const std::string& index, uint64_t glyphsSize, MapReader reader);
 
-    /// The root of the pack holding a tile: the nearest of the tile and its ancestors that roots a pack.
-    std::optional<uint64_t> find(uint8_t z, uint32_t x, uint32_t y) const;
+    /// The root of the pack holding a tile: the nearest of the tile and its ancestors that roots a pack. The packs of
+    /// the relief have roots too, offset by a constant to keep them apart from the map's.
+    std::optional<uint64_t> find(uint8_t z, uint32_t x, uint32_t y, bool relief = false) const;
 
     const uint64_t glyphsSize;
     const MapReader reader;

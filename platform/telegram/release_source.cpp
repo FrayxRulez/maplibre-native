@@ -28,6 +28,7 @@ namespace telegram {
 namespace {
 
 constexpr const char* packScheme = "packs://";
+constexpr const char* reliefScheme = "packs://relief/";
 constexpr const char* glyphScheme = "glyphs://";
 
 // The spec keeps the header and the root directory within the first 16 KiB.
@@ -83,13 +84,15 @@ MapRelease::MapRelease(const std::string& index, uint64_t glyphsSize_, MapReader
     }
 }
 
-std::optional<uint64_t> MapRelease::find(uint8_t z, uint32_t x, uint32_t y) const {
+std::optional<uint64_t> MapRelease::find(uint8_t z, uint32_t x, uint32_t y, bool relief) const {
+    // Past every tile of the map, which ends at zoom 14.
+    const uint64_t base = relief ? zoomStart(15) : 0;
     // Along the Hilbert curve a parent's place in its zoom is its child's >> 2, so the walk up needs no coordinates.
     uint64_t place = pmtiles::zxy_to_tileid(z, x, y) - zoomStart(z);
     for (;; --z, place >>= 2) {
-        const uint64_t tileId = zoomStart(z) + place;
-        if (std::binary_search(roots.begin(), roots.end(), tileId)) {
-            return tileId;
+        const uint64_t root = base + zoomStart(z) + place;
+        if (std::binary_search(roots.begin(), roots.end(), root)) {
+            return root;
         }
         if (z == 0) {
             return std::nullopt;
@@ -224,8 +227,10 @@ private:
         uint64_t tileId = 0;
         if (resource.tileData && resource.tileData->z >= 0 && resource.tileData->z <= 31) {
             const auto& tile = *resource.tileData;
-            pack = release->find(
-                static_cast<uint8_t>(tile.z), static_cast<uint32_t>(tile.x), static_cast<uint32_t>(tile.y));
+            pack = release->find(static_cast<uint8_t>(tile.z),
+                                 static_cast<uint32_t>(tile.x),
+                                 static_cast<uint32_t>(tile.y),
+                                 resource.url.rfind(reliefScheme, 0) == 0);
             tileId = pmtiles::zxy_to_tileid(
                 static_cast<uint8_t>(tile.z), static_cast<uint32_t>(tile.x), static_cast<uint32_t>(tile.y));
         }

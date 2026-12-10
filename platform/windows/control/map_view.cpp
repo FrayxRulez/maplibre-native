@@ -323,9 +323,25 @@ public:
 
     void setGestureInProgress(bool inProgress) {
         map->setGestureInProgress(inProgress);
-        if (!inProgress) {
+        if (inProgress) {
+            return;
+        }
+        // A map left almost straight was meant to be, and there is no compass to straighten it with.
+        constexpr double snap = 7;
+        const double bearing = map->getCameraOptions().bearing.value_or(0);
+        if (bearing != 0 && std::abs(bearing) < snap) {
+            map->easeTo(mln::CameraOptions().withBearing(0.0),
+                        mln::AnimationOptions(std::chrono::milliseconds(200)));
+        } else {
             reportCamera(false);
         }
+    }
+
+    void tiltBy(double bearing, double pitch) {
+        const auto camera = map->getCameraOptions();
+        map->jumpTo(mln::CameraOptions()
+                        .withBearing(camera.bearing.value_or(0) + bearing)
+                        .withPitch(std::clamp(camera.pitch.value_or(0) + pitch, 0.0, 60.0)));
     }
 
     void reportCamera(bool moving) {
@@ -490,6 +506,10 @@ void MapView::scaleBy(double scale, double x, double y, bool animated) {
         }
         engine.getMap().scaleBy(scale, mln::ScreenCoordinate{x, y}, animation);
     });
+}
+
+void MapView::tiltBy(double bearing, double pitch) {
+    impl->post([bearing, pitch](Engine& engine) { engine.tiltBy(bearing, pitch); });
 }
 
 void MapView::setGestureInProgress(bool inProgress) {

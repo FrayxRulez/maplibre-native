@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a signature or the options layout changes, so a host can refuse a library it was not built for. */
-#define MLN_ABI_VERSION 3
+#define MLN_ABI_VERSION 4
 
 typedef struct mln_view mln_view;
 typedef struct mln_read mln_read;
@@ -80,6 +80,8 @@ MLN_CAPI void* __stdcall mln_view_swap_chain(mln_view* view);
 MLN_CAPI void __stdcall mln_view_resize(mln_view* view, uint32_t width, uint32_t height);
 MLN_CAPI void __stdcall mln_view_move_by(mln_view* view, double dx, double dy);
 MLN_CAPI void __stdcall mln_view_scale_by(mln_view* view, double scale, double x, double y, int32_t animated);
+/* Turns the map around its center and tilts it, in degrees. */
+MLN_CAPI void __stdcall mln_view_tilt_by(mln_view* view, double bearing, double pitch);
 MLN_CAPI void __stdcall mln_view_set_gesture(mln_view* view, int32_t in_progress);
 
 /* A NaN zoom keeps the current one. */

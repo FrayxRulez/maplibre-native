@@ -144,6 +144,13 @@ void __stdcall mln_view_scale_by(mln_view* view, double scale, double x, double 
     }
 }
 
+void __stdcall mln_view_tilt_by(mln_view* view, double bearing, double pitch) {
+    try {
+        view->view.tiltBy(bearing, pitch);
+    } catch (...) {
+    }
+}
+
 void __stdcall mln_view_set_gesture(mln_view* view, int32_t in_progress) {
     try {
         view->view.setGestureInProgress(in_progress != 0);

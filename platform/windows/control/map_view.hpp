@@ -63,6 +63,9 @@ public:
     void moveBy(double dx, double dy);
     void scaleBy(double scale, double x, double y, bool animated);
 
+    /// Turns the map around its center and tilts it, in degrees.
+    void tiltBy(double bearing, double pitch);
+
     /// Marks a drag or pinch, so labels and icons are filtered for motion until it ends.
     void setGestureInProgress(bool);
 

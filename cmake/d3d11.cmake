@@ -28,6 +28,7 @@ list(APPEND
         ${PROJECT_SOURCE_DIR}/include/mln/d3d11/upload_pass.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/d3d11/vertex_attribute.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/background.hpp
+        ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/circle.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/clipping_mask.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/common.hpp
         ${PROJECT_SOURCE_DIR}/include/mln/shaders/d3d11/fill.hpp

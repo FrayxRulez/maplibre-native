@@ -3,6 +3,7 @@
 #include <mln/d3d11/context.hpp>
 #include <mln/gfx/shader_registry.hpp>
 #include <mln/shaders/d3d11/background.hpp>
+#include <mln/shaders/d3d11/circle.hpp>
 #include <mln/shaders/d3d11/clipping_mask.hpp>
 #include <mln/shaders/d3d11/fill.hpp>
 #include <mln/shaders/d3d11/line.hpp>
@@ -135,6 +136,7 @@ void registerUnported(gfx::ShaderRegistry& registry, std::initializer_list<const
 
 void RendererBackend::initShaders(gfx::ShaderRegistry& shaders, const ProgramParameters& programParameters) {
     registerTypes<shaders::BuiltIn::BackgroundShader,
+                  shaders::BuiltIn::CircleShader,
                   shaders::BuiltIn::ClippingMaskProgram,
                   shaders::BuiltIn::FillShader,
                   shaders::BuiltIn::FillOutlineShader,
